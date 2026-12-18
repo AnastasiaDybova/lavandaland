@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<meta name="theme-color" content="#c28a6b">
+<title>Lavandaland — цветочный магазин в Краснодаре</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{
+  --bg:#fefaf5; --bg2:#fff2e9; --card:#ffffff; --text:#2d2a24; --muted:#6b5a4e;
+  --accent:#c28a6b; --accent-dark:#6b3e2c; --border:#f0dbca; --shadow:rgba(0,0,0,.06);
+  --ok:#4caf7d; --warn:#e0a13a; --err:#d9534f;
+}
+body.dark{
+  --bg:#1e1a17; --bg2:#2a231e; --card:#2b2521; --text:#f0e8e0; --muted:#b8a898;
+  --accent:#d99a78; --accent-dark:#e8b89a; --border:#3d332b; --shadow:rgba(0,0,0,.4);
+}
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,'Segoe UI','Poppins',Roboto,sans-serif}
+body{background:var(--bg);color:var(--text);transition:.3s}
+a{color:inherit}
+img{max-width:100%;display:block}
+
+header.top{position:sticky;top:0;z-index:200;background:var(--bg2);border-bottom:1px solid var(--border)}
+.top-bar{display:flex;align-items:center;gap:1rem;padding:.8rem 2rem;flex-wrap:wrap}
+.logo{font-size:1.6rem;font-weight:800;letter-spacing:1px;color:var(--accent-dark);cursor:pointer;white-space:nowrap}
+.logo span{color:var(--accent);font-style:italic}
+.search-box{flex:1;min-width:200px;display:flex;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:40px;padding:.3rem .3rem .3rem 1rem}
+.search-box input{flex:1;border:none;background:transparent;color:var(--text);font-size:.95rem;outline:none;padding:.4rem}
+.search-box button{background:var(--accent);border:none;color:#fff;border-radius:40px;padding:.5rem 1rem;cursor:pointer;font-weight:600}
+.icon-btn{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:40px;padding:.5rem .9rem;cursor:pointer;font-weight:600;display:flex;align-items:center;gap:.4rem;font-size:.9rem;transition:.2s}
+.icon-btn:hover{border-color:var(--accent);color:var(--accent-dark)}
+.badge{background:var(--accent);color:#fff;border-radius:20px;padding:0 .45rem;font-size:.8rem;min-width:20px;text-align:center}
+
+nav.main-nav{display:flex;gap:1.2rem;padding:.5rem 2rem;flex-wrap:wrap;background:var(--bg2);border-bottom:1px solid var(--border)}
+nav.main-nav a{text-decoration:none;font-weight:600;font-size:.92rem;color:var(--muted);padding:.3rem 0;cursor:pointer;border-bottom:2px solid transparent;transition:.2s}
+nav.main-nav a:hover,nav.main-nav a.active{color:var(--accent-dark);border-color:var(--accent)}
+
+.container{max-width:1280px;margin:0 auto;padding:2rem}
+.page{display:none;animation:fade .3s}
+.page.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+h1,h2,h3{color:var(--accent-dark)}
+h2{font-size:1.9rem;margin-bottom:1rem}
+h3{font-size:1.3rem;margin:1.2rem 0 .6rem}
+
+.hero{background:linear-gradient(135deg,var(--bg2),var(--bg));border-radius:32px;padding:3rem;position:relative;overflow:hidden;border:1px solid var(--border);margin-bottom:2rem}
+.hero-decor{position:absolute;right:-60px;top:-60px;width:380px;height:380px;opacity:0.10;pointer-events:none;animation:spinFlower 40s linear infinite;transform-origin:center;z-index:0}
+@keyframes spinFlower{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.hero h1{font-size:2.6rem;margin-bottom:1rem;position:relative;z-index:2}
+.hero h1 span{background:linear-gradient(90deg,#c28a6b,#e0a13a,#b55b3a,#c28a6b);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;font-style:italic;animation:shimmerText 4s linear infinite}
+@keyframes shimmerText{0%{background-position:0% 50%}100%{background-position:300% 50%}}
+.hero p{font-size:1.2rem;color:var(--muted);max-width:70%;position:relative;z-index:2;margin-bottom:1.5rem}
+.hero-stats{display:flex;gap:2.5rem;flex-wrap:wrap;position:relative;z-index:2}
+.hero-stat .num{font-size:2rem;font-weight:800;color:var(--accent-dark);display:block}
+.hero-stat .lbl{color:var(--muted);font-size:.9rem}
+
+.promo-banner{background:linear-gradient(90deg,var(--accent),var(--accent-dark));color:#fff;border-radius:24px;padding:1.5rem 2rem;margin:1.5rem 0;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;animation:pulse 3s infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.01)}}
+.promo-banner h3{color:#fff;margin:0}
+.timer{display:flex;gap:.5rem}
+.timer-box{background:rgba(255,255,255,.2);padding:.5rem .8rem;border-radius:12px;text-align:center;min-width:52px}
+.timer-box b{font-size:1.3rem;display:block}
+.timer-box span{font-size:.7rem;opacity:.85}
+
+/* ===== КАРТОЧКИ ТОВАРОВ (выровнены) ===== */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1.5rem;margin-top:1.5rem;align-items:stretch}
+.card{background:var(--card);border:1px solid var(--border);border-radius:24px;overflow:hidden;cursor:pointer;transition:.25s;display:flex;flex-direction:column;box-shadow:0 4px 14px var(--shadow);height:100%;min-height:430px}
+.card:hover{transform:translateY(-6px);box-shadow:0 14px 30px var(--shadow);border-color:var(--accent)}
+.card .info-img{width:100%;height:190px;background:var(--bg2);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
+.card .info-img img{width:100%;height:100%;object-fit:cover;display:block}
+.card-body{padding:1rem;flex:1;display:flex;flex-direction:column;gap:.5rem}
+.card-title{font-weight:700;font-size:1.05rem;color:var(--text);min-height:2.7em;display:flex;align-items:flex-start;line-height:1.35}
+.card-rating{color:var(--warn);font-size:.9rem;min-height:3.6em;display:flex;align-items:flex-start;line-height:1.35}
+.card-price{font-weight:800;color:var(--accent-dark);font-size:1.15rem;margin-top:auto}
+.card .btn.block{margin-top:.4rem}
+
+.btn{background:var(--accent);color:#fff;border:none;border-radius:40px;padding:.6rem 1rem;font-weight:700;cursor:pointer;transition:.2s;font-size:.95rem}
+.btn:hover{background:var(--accent-dark)}
+.btn.outline{background:transparent;color:var(--accent-dark);border:2px solid var(--accent)}
+.btn.outline:hover{background:var(--accent);color:#fff}
+.btn.block{width:100%}
+.btn.small{padding:.4rem .8rem;font-size:.85rem}
+
+footer{background:var(--bg2);border-top:1px solid var(--border);padding:2.5rem 2rem;margin-top:3rem;color:var(--muted)}
+.footer-grid{max-width:1280px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2rem}
+.footer-col h4{color:var(--accent-dark);margin-bottom:.7rem;font-size:1rem}
+.footer-col a{display:block;color:var(--muted);text-decoration:none;font-size:.88rem;margin-bottom:.4rem;cursor:pointer}
+.footer-col a:hover{color:var(--accent-dark)}
+.socials{display:flex;gap:.6rem;margin-top:.6rem}
+.socials a{width:38px;height:38px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;text-decoration:none;font-size:.85rem}
+.socials a:hover{background:var(--accent-dark)}
+.copy{text-align:center;margin-top:2rem;font-size:.85rem;padding-top:1rem;border-top:1px solid var(--border)}
+.admin-footer-link{color:var(--muted);font-size:.82rem;cursor:pointer;text-decoration:underline;margin-top:.5rem;display:inline-block}
+.admin-footer-link:hover{color:var(--accent-dark)}
+
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:1000;justify-content:center;align-items:center;backdrop-filter:blur(4px);padding:1rem}
+.modal.open{display:flex}
+.modal-box{background:var(--card);border-radius:28px;max-width:820px;width:100%;max-height:90vh;overflow-y:auto;padding:1.8rem;position:relative}
+.modal-close{position:absolute;top:14px;right:16px;width:38px;height:38px;border-radius:50%;background:var(--bg2);border:none;font-size:1.4rem;cursor:pointer;color:var(--muted)}
+.modal-close:hover{background:var(--border)}
+
+.cart-panel{position:fixed;top:0;right:-440px;width:440px;max-width:100%;height:100%;background:var(--bg);z-index:1100;box-shadow:-6px 0 30px rgba(0,0,0,.25);transition:.3s;padding:1.5rem;display:flex;flex-direction:column;overflow-y:auto}
+.cart-panel.open{right:0}
+.cart-item{display:flex;justify-content:space-between;gap:.5rem;padding:.7rem 0;border-bottom:1px solid var(--border);font-size:.92rem}
+.cart-item button{background:none;border:none;color:var(--err);cursor:pointer;font-size:1.1rem}
+.qty-box{display:flex;align-items:center;gap:.4rem}
+.qty-box button{background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:50%;width:26px;height:26px;cursor:pointer;font-weight:800}
+.consent{display:flex;gap:.5rem;align-items:flex-start;font-size:.82rem;color:var(--muted);margin:.4rem 0;cursor:pointer}
+.consent input{margin-top:.2rem}
+.promo-row{display:flex;gap:.4rem;margin:.6rem 0}
+.promo-row input{flex:1;padding:.5rem;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--text)}
+
+.form-field{display:flex;flex-direction:column;gap:.3rem;margin-bottom:.8rem}
+.form-field label{font-size:.85rem;color:var(--muted);font-weight:600}
+.form-field input,.form-field select,.form-field textarea{padding:.6rem .8rem;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:.95rem}
+.form-field input:focus,.form-field textarea:focus{outline:none;border-color:var(--accent)}
+
+.chat-fab{position:fixed;bottom:20px;right:20px;width:58px;height:58px;border-radius:50%;background:var(--accent);color:#fff;border:none;font-size:1.5rem;cursor:pointer;z-index:1050;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.chat-window{position:fixed;bottom:90px;right:20px;width:320px;max-width:92vw;height:420px;background:var(--card);border-radius:20px;box-shadow:0 10px 40px rgba(0,0,0,.3);z-index:1050;display:none;flex-direction:column;overflow:hidden;border:1px solid var(--border)}
+.chat-window.open{display:flex}
+.chat-head{background:var(--accent);color:#fff;padding:.8rem 1rem;font-weight:700}
+.chat-body{flex:1;overflow-y:auto;padding:.8rem;display:flex;flex-direction:column;gap:.5rem;font-size:.88rem}
+.chat-msg{padding:.5rem .8rem;border-radius:14px;max-width:80%}
+.chat-msg.user{background:var(--accent);color:#fff;align-self:flex-end}
+.chat-msg.bot{background:var(--bg2);color:var(--text);align-self:flex-start}
+.chat-input{display:flex;gap:.4rem;padding:.6rem;border-top:1px solid var(--border)}
+.chat-input input{flex:1;padding:.5rem;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--text)}
+
+.tag{display:inline-block;background:var(--bg2);color:var(--accent-dark);border-radius:20px;padding:.2rem .7rem;font-size:.78rem;font-weight:600;margin:.15rem}
+.section{margin-bottom:2.5rem}
+.accordion{border:1px solid var(--border);border-radius:16px;margin-bottom:.6rem;background:var(--card);overflow:hidden}
+.accordion summary{padding:.9rem 1rem;cursor:pointer;font-weight:700;color:var(--accent-dark);list-style:none}
+.accordion summary::-webkit-details-marker{display:none}
+.accordion p{padding:0 1rem 1rem;color:var(--muted);line-height:1.6;font-size:.93rem}
+.accordion ol{padding:0 1rem 1rem 2rem;color:var(--muted);line-height:1.7;font-size:.93rem}
+.accordion ol li{margin-bottom:.4rem}
+.partner{background:var(--bg2);border-radius:20px;padding:1.2rem;text-align:center;border:1px dashed var(--accent)}
+.analytics-table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:.8rem}
+.analytics-table th,.analytics-table td{border:1px solid var(--border);padding:.4rem .6rem;text-align:left}
+.analytics-table th{background:var(--bg2);color:var(--accent-dark)}
+.level-bar{height:10px;background:var(--bg2);border-radius:10px;overflow:hidden;margin:.4rem 0}
+.level-bar i{display:block;height:100%;background:var(--accent)}
+.gallery-thumbs{display:flex;gap:.6rem;overflow-x:auto;margin:1rem 0}
+.gallery-thumbs img{flex:0 0 200px;height:130px;object-fit:cover;border-radius:14px;border:1px solid var(--border);background:var(--bg2)}
+
+.status-stepper{display:flex;gap:.4rem;margin:1rem 0;flex-wrap:wrap}
+.status-step{flex:1;min-width:90px;background:var(--bg2);border-radius:14px;padding:.6rem .5rem;text-align:center;font-size:.8rem;color:var(--muted);position:relative;opacity:.5}
+.status-step.done{opacity:1;background:var(--accent);color:#fff;font-weight:700}
+.status-step.active{opacity:1;background:var(--accent-dark);color:#fff;font-weight:700}
+.status-step .step-num{display:block;font-size:1.1rem;margin-bottom:.2rem}
+
+.card-fields{background:var(--bg2);border-radius:16px;padding:1rem;margin-top:.6rem;display:none}
+.card-fields.show{display:block}
+.card-fields .form-field{margin-bottom:.6rem;min-width:0}
+.card-fields input{width:100%;box-sizing:border-box;min-width:0}
+.card-row{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.card-row .form-field{margin-bottom:0}
+
+.admin-login{max-width:360px;margin:2rem auto;background:var(--card);border:1px solid var(--border);border-radius:24px;padding:1.8rem;text-align:center}
+.admin-block{background:var(--card);border:1px solid var(--border);border-radius:24px;padding:1.5rem;margin-bottom:1.5rem}
+.admin-table{width:100%;border-collapse:collapse;font-size:.82rem}
+.admin-table th,.admin-table td{border:1px solid var(--border);padding:.45rem;text-align:left;vertical-align:top}
+.admin-table th{background:var(--bg2);color:var(--accent-dark)}
+.admin-table select{padding:.3rem;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:.82rem}
+
+@media(max-width:700px){
+  .top-bar{padding:.6rem 1rem;gap:.5rem}
+  .logo{font-size:1.3rem}
+  .search-box{order:3;flex-basis:100%;min-width:0}
+  .icon-btn{padding:.45rem .7rem;font-size:.82rem}
+  .container{padding:1rem}
+  .hero{padding:1.4rem;border-radius:24px}
+  .hero h1{font-size:1.7rem;line-height:1.2}
+  .hero p{max-width:100%;font-size:.95rem;margin-bottom:1rem}
+  .hero-stats{gap:1rem}
+  .hero-stat .num{font-size:1.4rem}
+  .hero-stat .lbl{font-size:.75rem}
+  .hero-decor{width:200px;height:200px;right:-40px;top:-40px}
+  nav.main-nav{padding:.5rem 1rem;gap:.7rem;overflow-x:auto;flex-wrap:nowrap}
+  nav.main-nav a{font-size:.85rem;white-space:nowrap}
+  .promo-banner{flex-direction:column;text-align:center;padding:1.2rem}
+  .timer{justify-content:center}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:1rem}
+  .card{min-height:360px}
+  .card .info-img{height:140px}
+  .card-title{font-size:.95rem;min-height:2.4em}
+  .card-rating{font-size:.78rem;min-height:3.2em}
+  .card-price{font-size:1rem}
+  .btn{font-size:.88rem;padding:.55rem .9rem}
+  .cart-panel{width:100%;right:-100%;padding:1rem}
+  .cart-panel.open{right:0}
+  .modal-box{padding:1.2rem;border-radius:20px;max-height:92vh}
+  .modal-box h2{font-size:1.2rem}
+  .status-stepper{flex-direction:column;gap:.3rem}
+  .status-step{min-width:0;text-align:left;display:flex;align-items:center;gap:.5rem;padding:.5rem .8rem}
+  .status-step .step-num{margin-bottom:0}
+  .gallery-thumbs img{flex:0 0 150px;height:100px}
+  .footer-grid{grid-template-columns:1fr 1fr;gap:1.2rem}
+  .chat-window{width:92vw;right:4vw;height:70vh}
+  .card-row{grid-template-columns:1fr 1fr;gap:.5rem}
+  .card-fields{padding:.8rem}
+  .admin-table{font-size:.72rem;display:block;overflow-x:auto;white-space:nowrap}
+  .admin-login{padding:1.2rem}
+  .analytics-table{font-size:.72rem}
+  .form-field input,.form-field select,.form-field textarea{font-size:16px} /* чтобы iOS не зумил при фокусе */
+  h2{font-size:1.5rem}
+  .section{margin-bottom:1.8rem}
+}
+
+@media(max-width:420px){
+  .grid{grid-template-columns:1fr 1fr}
+  .logo{font-size:1.15rem}
+  .hero h1{font-size:1.45rem}
+  .hero-decor{width:150px;height:150px}
+  .footer-grid{grid-template-columns:1fr}
+  .icon-btn span{display:none}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-bar">
+    <div class="logo" onclick="showPage('home')">Lavandaland <span>🌸</span></div>
+    <div class="search-box">
+      <input id="searchInput" placeholder="Поиск букетов..." oninput="liveSearch()">
+      <button onclick="doSearch()">🔍</button>
+    </div>
+    <button class="icon-btn" onclick="openAuth()">👤 <span id="userLabel">Войти</span></button>
+    <button class="icon-btn" onclick="toggleTheme()">🌓</button>
+    <button class="icon-btn" onclick="openCart()">🛒 <span class="badge" id="cartCount">0</span></button>
+  </div>
+  <nav class="main-nav" id="mainNav">
+    <a data-page="home" class="active">Главная</a>
+    <a data-page="catalog">Каталог</a>
+    <a data-page="about">О нас</a>
+    <a data-page="reviews">Отзывы</a>
+    <a data-page="blog">Блог</a>
+    <a data-page="news">Новости</a>
+    <a data-page="faq">Вопросы-ответы</a>
+    <a data-page="contacts">Контакты</a>
+    <a data-page="account" id="accountLink" style="display:none">Личный кабинет</a>
+  </nav>
+</header>
+
+<div class="container">
+
+<div class="page active" id="page-home">
+  <div class="hero">
+    <svg class="hero-decor" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <g fill="#c28a6b">
+        <ellipse cx="100" cy="40" rx="26" ry="48"/>
+        <ellipse cx="100" cy="160" rx="26" ry="48"/>
+        <ellipse cx="40" cy="100" rx="48" ry="26"/>
+        <ellipse cx="160" cy="100" rx="48" ry="26"/>
+        <ellipse cx="58" cy="58" rx="22" ry="44" transform="rotate(-45 58 58)"/>
+        <ellipse cx="142" cy="142" rx="22" ry="44" transform="rotate(-45 142 142)"/>
+        <ellipse cx="142" cy="58" rx="22" ry="44" transform="rotate(45 142 58)"/>
+        <ellipse cx="58" cy="142" rx="22" ry="44" transform="rotate(45 58 142)"/>
+        <circle cx="100" cy="100" r="26" fill="#fff2e9"/>
+      </g>
+    </svg>
+    <h1>🌿 Lavandaland — <span>аромат ваших чувств</span></h1>
+    <p>Цветы, которые говорят больше слов. Создаём эмоции с 2015 года. Доставка по Краснодару в день заказа.</p>
+    <div class="hero-stats">
+      <div class="hero-stat"><span class="num">10+</span><span class="lbl">лет работы</span></div>
+      <div class="hero-stat"><span class="num">5000+</span><span class="lbl">клиентов</span></div>
+      <div class="hero-stat"><span class="num">100%</span><span class="lbl">свежие цветы</span></div>
+      <div class="hero-stat"><span class="num">14</span><span class="lbl">дней свежести</span></div>
+    </div>
+  </div>
+
+  <div class="promo-banner">
+    <div>
+      <h3>🎁 Акция недели: скидка 15% на все пионы!</h3>
+      <p style="margin:.3rem 0 0;font-size:.9rem;opacity:.9">Промокод: <b>PION15</b></p>
+    </div>
+    <div class="timer" id="promoTimer"></div>
+  </div>
+
+  <div class="section">
+    <h2>Хиты продаж</h2>
+    <div class="grid" id="featuredGrid"></div>
+  </div>
+
+  <div class="section">
+    <h2>📍 Наш офлайн-магазин</h2>
+    <div id="homeMap" style="width:100%;height:340px;border-radius:24px;overflow:hidden;border:2px solid var(--border)"></div>
+    <p style="margin-top:.8rem;color:var(--muted);text-align:center">Центральный филиал: ул. Красная, 120 · Работаем 09:00–21:00</p>
+  </div>
+
+  <div class="section">
+    <h2>🤝 Реклама партнёров</h2>
+    <div class="grid">
+      <div class="partner"><h3>🌸 ЦветыОпт</h3><p style="color:var(--muted);font-size:.9rem">Оптовые поставки для бизнеса</p></div>
+      <div class="partner"><h3>🍰 Кондитерская «Мята»</h3><p style="color:var(--muted);font-size:.9rem">Торты при заказе букета — скидка 10%</p></div>
+      <div class="partner"><h3>🚚 Доставка365</h3><p style="color:var(--muted);font-size:.9rem">Экспресс-доставка за 1 час</p></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>📷 Галерея магазина</h2>
+    <div class="grid">
+      <img src="images/1.1.jpg" alt="цветы в магазине" style="border-radius:24px;height:220px;object-fit:cover;border:2px solid var(--border)">
+      <img src="images/1.2.jpg" alt="бутик лаванды" style="border-radius:24px;height:220px;object-fit:cover;border:2px solid var(--border)">
+      <img src="images/1.3.jpg" alt="сборка букетов" style="border-radius:24px;height:220px;object-fit:cover;border:2px solid var(--border)">
+    </div>
+  </div>
+</div>
+
+<div class="page" id="page-catalog">
+  <h2>🌸 Каталог букетов</h2>
+  <p style="color:var(--muted);margin-bottom:1rem" id="catalogCount"></p>
+  <p id="imgHint" style="display:none;background:#ffe9e6;color:#a33;border-radius:12px;padding:.7rem 1rem;font-size:.85rem;margin-bottom:1rem"></p>
+  <div class="grid" id="catalogGrid"></div>
+</div>
+
+<div class="page" id="page-product">
+  <button class="btn outline" onclick="showPage('catalog')" style="margin-bottom:1rem">← В каталог</button>
+  <div id="productLanding"></div>
+</div>
+
+<div class="page" id="page-about">
+  <h2>🌿 О компании Lavandaland</h2>
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:24px;padding:1.8rem;line-height:1.8">
+    <p><strong>Lavandaland</strong> — это не просто цветочный магазин, а настоящая семейная история, которая началась в 2015 году с маленькой лавандовой мастерской. Основательница магазина, Анна, всегда мечтала создавать не просто букеты, а настоящие эмоции, завёрнутые в крафтовую бумагу. Название «Lavandaland» родилось из любви к лаванде — цветку, который символизирует уют, спокойствие и душевное тепло. Сегодня Lavandaland — это команда профессиональных флористов, которые ежедневно превращают свежие цветы в произведения искусства.</p>
+    <h3>Чем мы занимаемся</h3>
+    <p>Продажа свежесрезанных цветов, авторских букетов, флористическое оформление мероприятий, доставка по Краснодару в день заказа. Работаем напрямую с плантациями Эквадора, Нидерландов, Кении и местными фермерами Кубани.</p>
+    <h3>Где мы находимся</h3>
+    <p>5 филиалов в Краснодаре: ул. Красная 120, ул. Северная 85, ул. Ставропольская 45, ул. Московская 33, ул. Героев 27. Головной офис — ул. Красная, 120.</p>
+    <h3>Наши ценности</h3>
+    <p>Только свежие цветы · Честные цены · Индивидуальный подход · Забота о каждом клиенте · Свежие поставки ежедневно.</p>
+    <h3>Реквизиты</h3>
+    <p>Индивидуальный предприниматель <strong>Дыбова Анастасия Сергеевна</strong>. ИНН: 231200000000. ОГРНИП: 320231200000000. Адрес: г. Краснодар, ул. Красная, 120. Email: info@lavandaland.ru. Телефон: +7 (918) 656-18-77.</p>
+  </div>
+</div>
+
+<div class="page" id="page-reviews">
+  <h2>⭐ Отзывы клиентов</h2>
+  <div id="reviewsList"></div>
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:20px;padding:1.2rem;margin-top:1rem">
+    <h3>Оставить отзыв</h3>
+    <div class="form-field"><label>Имя</label><input id="revName"></div>
+    <div class="form-field"><label>Отзыв</label><textarea id="revText" rows="3"></textarea></div>
+    <button class="btn" onclick="addReview()">Отправить</button>
+  </div>
+</div>
+
+<div class="page" id="page-blog">
+  <h2>📝 Блог Lavandaland</h2>
+  <p style="color:var(--muted);margin-bottom:1rem">Экспертное мнение и инструкции от наших флористов.</p>
+  <div id="blogList"></div>
+</div>
+
+<div class="page" id="page-news">
+  <h2>📰 Новости</h2>
+  <div id="newsList"></div>
+</div>
+
+<div class="page" id="page-faq">
+  <h2>❓ Вопросы-ответы</h2>
+  <div id="faqList"></div>
+</div>
+
+<div class="page" id="page-contacts">
+  <h2>📞 Контакты</h2>
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:24px;padding:1.8rem;margin-bottom:1.5rem">
+    <p><strong>Горячая линия:</strong> <a href="tel:+79186561877" style="color:var(--accent-dark);font-weight:700">+7 (918) 656-18-77</a></p>
+    <p style="margin-top:.5rem"><strong>Время работы:</strong> ежедневно 09:00–21:00</p>
+    <p style="margin-top:.5rem"><strong>Адрес:</strong> г. Краснодар, ул. Красная, 120</p>
+    <p style="margin-top:.5rem"><strong>Реквизиты:</strong> ИП Дыбова Анастасия Сергеевна</p>
+    <div class="socials" style="margin-top:1rem">
+      <a href="https://web.telegram.org/" target="_blank" title="Telegram">TG</a>
+      <a href="https://vk.com/" target="_blank" title="ВКонтакте">VK</a>
+      <a href="https://max.ru/" target="_blank" title="MAX">MAX</a>
+    </div>
+  </div>
+  <div id="contactsMap" style="width:100%;height:380px;border-radius:24px;overflow:hidden;border:2px solid var(--border)"></div>
+  <div style="background:var(--bg2);border-radius:24px;padding:1.5rem;margin-top:1.5rem">
+    <h3>Обратная связь</h3>
+    <div class="form-field"><label>Имя</label><input id="fbName"></div>
+    <div class="form-field"><label>Email (обязательно)</label><input id="fbEmail" type="email" placeholder="you@example.com"></div>
+    <div class="form-field"><label>Сообщение</label><textarea id="fbMsg" rows="3"></textarea></div>
+    <button class="btn" onclick="sendFeedback()">Отправить</button>
+    <p id="fbStatus" style="margin-top:.6rem;font-size:.88rem"></p>
+  </div>
+</div>
+
+<div class="page" id="page-account">
+  <h2>👤 Личный кабинет</h2>
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:24px;padding:1.8rem;margin-bottom:1.2rem">
+    <h3>Личная информация</h3>
+    <p><strong>Имя:</strong> <span id="accName"></span></p>
+    <p><strong>Телефон:</strong> <span id="accPhone"></span></p>
+    <p><strong>Email:</strong> <span id="accEmail"></span></p>
+    <h3 style="margin-top:1.2rem">Уровень и баллы</h3>
+    <p><strong>Уровень:</strong> <span id="accLevel"></span></p>
+    <p><strong>Баллов:</strong> <span id="accPoints"></span></p>
+    <div class="level-bar"><i id="levelFill" style="width:0%"></i></div>
+    <p style="font-size:.82rem;color:var(--muted)">Баллы начисляются за покупки: 1 балл = 1 ₽ скидки.</p>
+  </div>
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:24px;padding:1.8rem;margin-bottom:1.2rem">
+    <h3>Статус доставки</h3>
+    <div id="accDelivery"></div>
+  </div>
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:24px;padding:1.8rem">
+    <h3>История покупок</h3>
+    <div id="accHistory"></div>
+  </div>
+  <button class="btn outline" onclick="logout()" style="margin-top:1rem">Выйти</button>
+</div>
+
+<!-- АДМИН-ПАНЕЛЬ -->
+<div class="page" id="page-admin">
+  <h2>⚙️ Админ-панель Lavandaland</h2>
+  <div id="adminLogin" class="admin-login">
+    <h3>Вход для администратора</h3>
+    <p style="color:var(--muted);font-size:.88rem;margin:.5rem 0 1rem">Только для владельца магазина</p>
+    <div class="form-field"><input id="adminPass" type="password" placeholder="Пароль" onkeydown="if(event.key==='Enter')adminLogin()"></div>
+    <button class="btn block" onclick="adminLogin()">Войти</button>
+    <p id="adminErr" style="color:var(--err);font-size:.85rem;margin-top:.5rem"></p>
+  </div>
+  <div id="adminPanel" style="display:none">
+    <button class="btn outline small" onclick="adminLogout()" style="margin-bottom:1rem">Выйти из админки</button>
+    <div id="adminOrders"></div>
+  </div>
+</div>
+
+<div class="page" id="page-analytics">
+  <h2>📊 Аналитика ключей (демо Вордстат)</h2>
+  <p style="color:var(--muted)">Разбивка поисковых запросов по товарам и предложениям.</p>
+  <div id="analyticsBox"></div>
+</div>
+
+</div>
+
+<!-- МОДАЛКА ТОВАРА -->
+<div class="modal" id="productModal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal('productModal')">×</button>
+    <h2 id="pmTitle"></h2>
+    <div id="pmGallery" class="gallery-thumbs"></div>
+    <p style="font-size:1.3rem;font-weight:800;color:var(--accent-dark)" id="pmPrice"></p>
+    <div id="pmDesc" style="line-height:1.7;margin:1rem 0;color:var(--muted)"></div>
+    <div id="pmTags" style="margin-bottom:1rem"></div>
+    <button class="btn block" id="pmAdd">➕ В корзину</button>
+  </div>
+</div>
+
+<!-- МОДАЛКА КОЛИЧЕСТВА -->
+<div class="modal" id="qtyModal">
+  <div class="modal-box" style="max-width:420px">
+    <button class="modal-close" onclick="closeModal('qtyModal')">×</button>
+    <h2 id="qmTitle" style="font-size:1.3rem"></h2>
+    <p style="color:var(--muted);margin:.5rem 0 1rem" id="qmPrice"></p>
+    <div style="display:flex;align-items:center;justify-content:center;gap:1rem;margin:1.5rem 0">
+      <button class="btn outline" style="width:48px;height:48px;border-radius:50%;font-size:1.4rem;padding:0" onclick="qmChange(-1)">−</button>
+      <input id="qmQty" type="number" min="1" value="1" style="width:80px;text-align:center;font-size:1.4rem;font-weight:800;padding:.5rem;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--text)" onchange="qmNormalize()">
+      <button class="btn outline" style="width:48px;height:48px;border-radius:50%;font-size:1.4rem;padding:0" onclick="qmChange(1)">+</button>
+    </div>
+    <p style="text-align:center;font-weight:700;font-size:1.2rem;color:var(--accent-dark);margin-bottom:1rem">Итого: <span id="qmTotal">0 ₽</span></p>
+    <button class="btn block" onclick="qmConfirm()">✅ Добавить в корзину</button>
+  </div>
+</div>
+
+<!-- МОДАЛКА ТРЕБУЕТСЯ ВХОД -->
+<div class="modal" id="needAuthModal">
+  <div class="modal-box" style="max-width:420px;text-align:center">
+    <h2>🔒 Нужно войти</h2>
+    <p style="color:var(--muted);margin:1rem 0">Чтобы оформить заказ, войдите в личный кабинет или зарегистрируйтесь.</p>
+    <button class="btn block" onclick="closeModal('needAuthModal');openAuth()">Войти / Зарегистрироваться</button>
+  </div>
+</div>
+
+<!-- МОДАЛКА АВТОРИЗАЦИИ -->
+<div class="modal" id="authModal">
+  <div class="modal-box" style="max-width:420px">
+    <button class="modal-close" onclick="closeModal('authModal')">×</button>
+    <h2 id="authTitle">Вход</h2>
+    <div class="form-field"><label>Имя</label><input id="authName"></div>
+    <div class="form-field"><label>Телефон</label><input id="authPhone" placeholder="+7..."></div>
+    <div class="form-field"><label>Email</label><input id="authEmail" type="email"></div>
+    <button class="btn block" id="authSubmit" onclick="submitAuth()">Войти</button>
+    <p style="text-align:center;margin-top:.8rem;font-size:.88rem;color:var(--muted)">
+      <a href="#" onclick="toggleAuthMode();return false" id="authSwitch">Нет аккаунта? Регистрация</a>
+    </p>
+  </div>
+</div>
+
+<!-- МОДАЛКА УСПЕШНОГО ЗАКАЗА -->
+<div class="modal" id="orderModal">
+  <div class="modal-box" style="max-width:420px;text-align:center">
+    <h2>✅ Заказ оформлен!</h2>
+    <p style="color:var(--muted);margin:1rem 0">С вами свяжется менеджер. УТП-письмо отправлено на вашу почту.</p>
+    <button class="btn block" onclick="closeModal('orderModal');showPage('account')">В личный кабинет</button>
+  </div>
+</div>
+
+<!-- КОРЗИНА -->
+<div class="cart-panel" id="cartPanel">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <h2 style="font-size:1.3rem">🛒 Корзина</h2>
+    <button class="modal-close" style="position:static" onclick="closeCart()">×</button>
+  </div>
+  <div id="cartItems" style="flex:1;margin:1rem 0"></div>
+  <div class="promo-row">
+    <input id="promoInput" placeholder="Промокод">
+    <button class="btn" onclick="applyPromo()">OK</button>
+  </div>
+  <p id="promoStatus" style="font-size:.82rem;color:var(--ok)"></p>
+  <div style="border-top:1px solid var(--border);padding-top:.8rem">
+    <p style="display:flex;justify-content:space-between;font-weight:700">Итого: <span id="cartTotal">0 ₽</span></p>
+    <p id="pointsInfo" style="font-size:.82rem;color:var(--muted)"></p>
+  </div>
+  <label class="consent"><input type="checkbox" id="consentPD"> Согласен на обработку персональных данных</label>
+  <label class="consent"><input type="checkbox" id="consentAd"> Согласен на рассылку рекламных материалов (опционально)</label>
+  <div class="form-field" style="margin-top:.6rem">
+    <label>Способ оплаты</label>
+    <select id="payMethod" onchange="toggleCardFields()">
+      <option value="card">Банковская карта</option>
+      <option value="sbp">СБП</option>
+      <option value="cash">При получении</option>
+    </select>
+  </div>
+  <div class="card-fields" id="cardFields">
+    <div class="form-field"><label>Номер карты</label><input id="cardNum" placeholder="0000 0000 0000 0000" maxlength="19" oninput="formatCard(this)"></div>
+    <div class="card-row">
+      <div class="form-field"><label>Срок действия</label><input id="cardExp" placeholder="ММ/ГГ" maxlength="5" oninput="formatExp(this)"></div>
+      <div class="form-field"><label>CVC</label><input id="cardCvc" placeholder="123" maxlength="3" type="password"></div>
+    </div>
+    <div class="form-field"><label>Имя держателя</label><input id="cardName" placeholder="IVAN IVANOV"></div>
+  </div>
+  <button class="btn block" onclick="checkout()">Оформить заказ</button>
+</div>
+
+<button class="chat-fab" onclick="toggleChat()">💬</button>
+<div class="chat-window" id="chatWindow">
+  <div class="chat-head">Поддержка Lavandaland</div>
+  <div class="chat-body" id="chatBody">
+    <div class="chat-msg bot">Здравствуйте! Чем можем помочь? 🌸</div>
+  </div>
+  <div class="chat-input">
+    <input id="chatInput" placeholder="Сообщение..." onkeydown="if(event.key==='Enter')sendChat()">
+    <button class="btn" onclick="sendChat()">→</button>
+  </div>
+</div>
+
+<footer>
+  <div class="footer-grid">
+    <div class="footer-col">
+      <h4>Lavandaland 🌸</h4>
+      <p style="font-size:.88rem">Цветочный магазин в Краснодаре. Дарим эмоции с 2015 года.</p>
+      <div class="socials">
+        <a href="https://web.telegram.org/" target="_blank">TG</a>
+        <a href="https://vk.com/" target="_blank">VK</a>
+        <a href="https://max.ru/" target="_blank">MAX</a>
+      </div>
+    </div>
+    <div class="footer-col">
+      <h4>Разделы</h4>
+      <a onclick="showPage('catalog')">Каталог</a>
+      <a onclick="showPage('about')">О нас</a>
+      <a onclick="showPage('reviews')">Отзывы</a>
+      <a onclick="showPage('blog')">Блог</a>
+      <a onclick="showPage('news')">Новости</a>
+    </div>
+    <div class="footer-col">
+      <h4>Документы</h4>
+      <a onclick="openDoc('terms')">Пользовательское соглашение</a>
+      <a onclick="openDoc('privacy')">Политика конфиденциальности</a>
+      <a onclick="openDoc('pd')">Обработка персональных данных</a>
+      <a onclick="showPage('analytics')">Аналитика ключей</a>
+    </div>
+    <div class="footer-col">
+      <h4>Контакты</h4>
+      <a href="tel:+79186561877">+7 (918) 656-18-77</a>
+      <a>ул. Красная, 120</a>
+      <a>09:00–21:00 ежедневно</a>
+      <a>ИП Дыбова Анастасия Сергеевна</a>
+    </div>
+  </div>
+  <div class="copy">
+    © 2025 Lavandaland — дарим цветы с душой 🌸
+    <br>
+    <span class="admin-footer-link" onclick="showPage('admin')">⚙️ Админ-панель</span>
+  </div>
+</footer>
+
+<div class="modal" id="docModal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal('docModal')">×</button>
+    <h2 id="docTitle"></h2>
+    <div id="docBody" style="line-height:1.7;color:var(--muted);margin-top:1rem"></div>
+  </div>
+</div>
+
+<script>
+const PRODUCTS = [
+ {id:1,name:"Лавандовые пионовидные розы",price:3490,old:3990,rating:4.9,
+  keys:["пионовидные розы купить","лавандовые розы краснодар","букет роз с доставкой","розы пионовидные цена","заказать букет недорого"],
+  short:"7 пионовидных роз лавандового оттенка. Стойкость до 14 дней.",
+  info:"images/info_1.png",
+  images:["images/2.1.jpg","images/2.2.jpg","images/2.3.jpg"],
+  desc:`<p>Лавандовые пионовидные розы — это не просто букет, а настоящее произведение флористического искусства. Созданный для тех, кто ценит изысканность и нежность, этот букет станет идеальным подарком. <strong>Пионовидные розы купить</strong> в Краснодаре теперь можно с доставкой в день заказа. Главная особенность — уникальные пионовидные розы: они распускаются множеством тончайших лепестков, образуя пышный объёмный цветок, напоминающий махровый пион. Один бутон способен украсить любое торжество, а в букете их семь — по числу самых сильных пожеланий.</p><p>Аромат букета мягкий, дымчатый, с утончёнными нотками лаванды и свежескошенной травы. Такой запах успокаивает, создаёт атмосферу уюта и романтики. <strong>Стойкость аромата</strong> сохраняется до 14 дней при правильном уходе — меняйте воду раз в два дня и подрезайте стебли под углом. Розы выращены в высокогорных эквадорских теплицах, поэтому лепестки плотные и упругие: они не осыпаются и долго сохраняют благородный лавандовый оттенок.</p><p><strong>Лавандовые розы Краснодар</strong> — тренд последних лет в мировой флористике. Их любят за фотогеничность, универсальность и способность выглядеть роскошно даже без сложного декора. В сочетании с крафтовой упаковкой и атласной лентой они создают баланс между простотой и благородством. Букет уместен и на романтическом свидании, и на юбилее, и в качестве сюрприза для мамы или сестры без повода. Лавандовый оттенок подходит всем: он не кричит о себе, но притягивает взгляд, ассоциируется с чувственностью и спокойствием.</p><p>Каждый цветок перед сборкой проходит строгий фитоконтроль: проверяем стебли на повреждения, лепестки — на свежесть, бутоны — на правильную степень раскрытия. <strong>Заказать букет недорого</strong> с доставкой по Краснодару можно прямо сейчас. При желании добавьте веточки эустомы или гипсофилы — композиция станет ещё пышнее. Отдельно закажите открытку ручной работы с персональными пожеланиями. <strong>Букет роз с доставкой</strong> — это внимание, любовь и хороший вкус. Выбирайте Lavandaland — этот букет говорит за вас.</p>`},
+ {id:2,name:"Букет с французскими розами",price:4250,old:4800,rating:4.8,
+  keys:["французские розы купить","букет французских роз цена","розы с доставкой краснодар","заказать розы недорого","элитные букеты из роз"],
+  short:"9 французских роз сортов Ред Интуишн и Шато. Высота 60 см.",
+  info:"images/info_2.png",
+  images:["images/2.4.jpg","images/2.5.jpg","images/2.6.jpg"],
+  desc:`<p>Французские розы — это синоним элегантности, утончённого вкуса и вневременной классики. Наш букет собран из сортов 'Ред Интуишн' и 'Шато', которые славятся крупными махровыми бутонами кремово-розового оттенка. <strong>Французские розы купить</strong> в Краснодаре можно с доставкой в день заказа. Каждый цветок имеет бархатистую текстуру лепестков и нежный, но насыщенный аромат, который наполняет комнату и остаётся в памяти надолго. В букете 9 роз — символ вечной любви и восхищения. Высота стеблей достигает 60 сантиметров, что делает букет величественным и торжественным.</p><p>Французские розы отличаются особой стойкостью: при правильном уходе они радуют свежестью до 12 дней, постепенно раскрывая бутоны и становясь ещё пышнее. <strong>Букет французских роз цена</strong> оправдана качеством: каждое соцветие проходит отбор на плантациях. Композиция дополнена веточками эвкалипта и гипсофилы, которые придают воздушность и лёгкость. Эвкалиптовые листья выделяют фитонциды, помогая цветам дольше оставаться свежими.</p><p>Упаковка выполнена в дизайнерской крафтовой бумаге с тиснением и перевязана атласной лентой нежно-розового цвета. Такой букет уместен на свадебной церемонии, годовщине, дне рождения или в качестве извинения. <strong>Элитные букеты из роз</strong> считаются одними из самых романтичных в мире — их дарят, когда хотят сказать что-то важное, сокровенное. Наши флористы собирают букет по спиральной технике, чтобы каждый цветок занимал идеальное место.</p><p>Рекомендуем ставить вазу в прохладное место, подальше от батарей и солнечных лучей. Вода комнатной температуры, стебли подрезать под углом 45°. <strong>Заказать розы недорого</strong> с доставкой по Краснодару — просто: оформите заказ на сайте. Дополнительно можно заказать шоколадные конфеты ручной работы, открытку или мягкую игрушку. <strong>Розы с доставкой Краснодар</strong> — это признание в любви, зашифрованное в лепестках. Lavandaland гарантирует свежесть каждого цветка.</p>`},
+ {id:3,name:"Хризантемы кустовые",price:2190,old:2590,rating:4.7,
+  keys:["кустовые хризантемы купить","хризантемы букет цена","недорогие цветы с доставкой","хризантемы краснодар","букет хризантем недорого"],
+  short:"5 веток мультифлоры, до 10 соцветий на каждой. Стойкость до 3 недель.",
+  info:"images/info_3.png",
+  images:["images/2.7.jpg","images/2.8.jpg","images/2.9.jpg"],
+  desc:`<p>Кустовые хризантемы — идеальный выбор для тех, кто ценит яркие краски, долговечность и демократичную цену. Наш букет состоит из 5 веток мультифлоры, на каждой распускается до 10 небольших, но очень плотных соцветий. Оттенки миксованы: солнечно-жёлтые, бордовые, белые и нежно-розовые. <strong>Кустовые хризантемы купить</strong> в Краснодаре можно с доставкой в день заказа. Такое разнообразие делает букет праздничным и жизнерадостным.</p><p>Хризантемы не требуют сложного ухода: меняйте воду раз в 2–3 дня и обновляйте срез стебля. При этом они стоят в вазе невероятно долго — до трёх недель! Это рекорд среди срезанных цветов. Они не вянут, не осыпаются и не теряют форму даже в жаркую погоду. <strong>Хризантемы букет цена</strong> — одна из самых доступных среди стойких цветов.</p><p>В Японии и Китае хризантема считается священным цветком, символом долголетия и благополучия. В Европе она ассоциируется с осенью и домашним уютом. Наш букет — идеальный подарок для учителя, коллеги, начальницы или бабушки. Он выглядит скромно, но с достоинством. Хризантемы гипоаллергенны — почти не выделяют пыльцу. <strong>Недорогие цветы с доставкой</strong> по Краснодару — это реально.</p><p>В букете мы дополнили хризантемы веточками рускуса и аспарагуса — зелень придаёт пышность и объём. Упаковка — прозрачная флористическая плёнка с сеткой и атласная лента в тон. <strong>Букет хризантем недорого</strong> уместен на дне рождения, профессиональном празднике, новоселье или просто как знак внимания. Хризантемы прекрасно переносят сухой воздух и перепады температур.</p><p>Наши хризантемы выращены в экологически чистых теплицах. Мы срезаем их ранним утром, когда стебли максимально насыщены влагой, и в тот же день отправляем в продажу. Перед сборкой каждый цветок проходит визуальный контроль. <strong>Хризантемы Краснодар</strong> — это возможность радовать близких красивыми и стойкими цветами без больших затрат. Закажите сегодня — и они будут радовать вас почти целый месяц!</p>`},
+ {id:4,name:"Пышные пионы с ромашкой",price:3890,old:4400,rating:4.9,
+  keys:["пионы с ромашкой купить","букет пионов краснодар","пионы с доставкой цена","нежный букет пионов","заказать пионы недорого"],
+  short:"3 пиона сорта Сара Бернар + 7 ромашек. Упаковка в стиле бохо.",
+  info:"images/info_4.png",
+  images:["images/2.10.jpg","images/2.11.jpg","images/2.12.jpg"],
+  desc:`<p>Пышные пионы с ромашкой — букет, который пахнет летом, полем и беззаботным детством. Мы соединили королевские пионы сорта 'Сара Бернар' и трогательные полевые ромашки. <strong>Пионы с ромашкой купить</strong> в Краснодаре теперь можно с доставкой в день заказа. Получилось невероятно нежное, воздушное и романтичное сочетание. Пионы в букете — 3 крупных бутона, каждый при полном раскрытии достигает 12–15 сантиметров в диаметре.</p><p>Лепестки пионов бледно-розовые, с перламутровым отливом и сладким ароматом, напоминающим о весне. Ромашек в букете 7 штук — символ семьи, домашнего очага и верности. Их белоснежные лепестки и ярко-жёлтые серединки создают контраст с нежными пионами. <strong>Нежный букет пионов</strong> — настоящий подарок для ценителей естественной красоты. В нём нет вычурности, но он цепляет искренностью и теплотой.</p><p>Пионы с ромашкой уместны на свадебной церемонии в стиле бохо или рустик, на дне рождения подруги, на свидании в парке или просто как сюрприз без повода. Многие клиенты заказывают этот букет для фотосессий — он невероятно фотогеничен. Лепестки пионов красиво пропускают свет, а ромашки добавляют игривости. <strong>Букет пионов Краснодар</strong> — это частичка лета.</p><p>Упаковка — крафтовая бумага ручного тиснения и кружевная лента. Мы не используем ярких синтетических материалов, чтобы не перебивать красоту цветов. К букету добавляем флакон с питательным гелем — он продлевает свежесть пионов до 10 дней. Уход минимален: раз в два дня меняйте воду, опрыскивайте лепестки, держите вазу вдали от сквозняков. <strong>Пионы с доставкой цена</strong> доступна — закажите сейчас.</p><p>Наши пионы привозятся из Нидерландов, а ромашки — с местных фермерских полей Краснодарского края. Мы срезаем пионы в стадии плотного бутона, чтобы они распустились уже у получателя — это добавляет особой магии вручению. <strong>Заказать пионы недорого</strong> с доставкой по Краснодару — просто. Lavandaland сделает ваш подарок искренним и запоминающимся.</p>`},
+ {id:5,name:"Букет кустовых роз",price:2790,old:3200,rating:4.8,
+  keys:["кустовые розы купить","спрей розы букет","букет роз недорого краснодар","кустовые розы цена","заказать кустовые розы"],
+  short:"8 веток спрей-роз, 30–40 бутонов. Персиковый и кремовый оттенки.",
+  info:"images/info_5.png",
+  images:["images/2.13.jpg","images/2.14.jpg","images/2.15.jpg"],
+  desc:`<p>Букет кустовых роз (спрей-розы) — современная альтернатива классическим длинностебельным розам. Вместо одного крупного бутона на стебле распускается сразу 3–5 небольших, но очень изящных цветочков. Наш букет состоит из 8 таких веток, поэтому общее количество розочек достигает 30–40 штук! <strong>Кустовые розы купить</strong> в Краснодаре можно с доставкой в день заказа. Это создаёт эффект невероятной пышности и объёма.</p><p>Оттенки кустовых роз — персиковый, пыльная роза и нежно-кремовый. Такая гамма смотрится нежно, женственно и универсально — подходит и молодой девушке, и женщине элегантного возраста. <strong>Спрей розы букет</strong> хорош тем, что его можно использовать не только как самостоятельный букет, но и как дополнение к подарку. Они отлично смотрятся в интерьере, не нужно переставлять в высокую вазу — достаточно небольшой керамической плошки.</p><p>Букет радует свежестью до 10–12 дней. Благодаря небольшим бутонам они не требуют много воды и менее капризны в уходе. Достаточно раз в два дня менять воду и подрезать стебли на 1–2 сантиметра. <strong>Кустовые розы цена</strong> — одна из самых доступных среди роз. Кустовые розы не любят жару, лучшее место — прохладная тень.</p><p>В нашем букете мы дополнили розы аспарагусом и берграссом — эти растения добавляют текстуру и делают композицию живой. Упаковка — крафтовая бумага с сизалевой сеткой и джутовая лента. Мы сознательно уходим от глянца, чтобы подчеркнуть природную красоту. <strong>Букет роз недорого Краснодар</strong> уместен на дне рождения, как комплимент без повода, для украшения интерьера или в подарок коллеге.</p><p>Наши кустовые розы выращены в эквадорских теплицах и имеют сертификат качества. Перед сборкой каждая веточка проверяется на свежесть: сгибаем стебель — если он упругий и не трещит, роза готова к отправке. <strong>Заказать кустовые розы</strong> с доставкой по Краснодару — легко. Красота не всегда должна быть дорогой. Lavandaland доказывает это каждый день.</p>`},
+ {id:6,name:"Букет из 15 красных роз",price:5490,old:6200,rating:5.0,
+  keys:["15 красных роз купить","букет красных роз цена","красные розы с доставкой","заказать 15 роз краснодар","розы эквадор купить"],
+  short:"15 эквадорских роз 60–70 см. Классика для признания в любви.",
+  info:"images/info_6.png",
+  images:["images/2.16.jpg","images/2.17.jpg","images/2.18.jpg"],
+  desc:`<p>15 алых роз — классика, которая никогда не выходит из моды. Это язык страсти, любви и восхищения, понятный без перевода. Наш букет состоит из 15 длинностебельных роз эквадорского производства. <strong>15 красных роз купить</strong> в Краснодаре можно с доставкой в день заказа. Каждый бутон имеет диаметр 6–7 сантиметров, плотную структуру и насыщенный бархатистый оттенок красного. Длина стеблей — 60–70 сантиметров, что делает букет поистине королевским.</p><p>Алые розы дарят в особенные моменты: предложение руки и сердца, годовщина свадьбы, день рождения любимого человека, романтическое свидание или просто когда нужно сказать «я тебя очень сильно люблю». <strong>Букет красных роз цена</strong> оправдана качеством: каждое соцветие проходит строгий отбор. Стойкость букета поражает: при правильном уходе розы сохраняют свежесть до 12 дней и продолжают раскрываться в вазе.</p><p>Аромат красных роз насыщенный, терпкий, с лёгкой пряной ноткой. Он наполняет комнату, создавая атмосферу торжественности и романтики. Чтобы розы стояли дольше, опрыскивайте лепестки водой из пульверизатора и ставьте вазу в прохладное место. Важно срезать нижние листья, чтобы они не гнили в воде. <strong>Красные розы с доставкой</strong> — это серьёзный подарок.</p><p>Упаковка — чёрная крафтовая бумага и широкая атласная лента красного цвета. Контраст чёрного и красного выглядит стильно, дорого и современно. Мы не используем лишний декор: главное — сами розы. Каждый цветок перед сборкой проходит контроль: проверяем, нет ли на лепестках тёмных пятен. При желании добавьте мягкую игрушку или коробку премиальных конфет. <strong>Заказать 15 роз Краснодар</strong> — просто.</p><p>Доставка по Краснодару осуществляется в день заказа в специальном конусе, который защищает бутоны. Курьер связывается заранее и выбирает удобное время. <strong>Розы Эквадор купить</strong> — это гарантия стойкости и красоты. Букет из 15 красных роз — серьёзный подарок, требующий серьёзных намерений. Доверьтесь Lavandaland — мы поможем сказать самые важные слова самыми красивыми цветами.</p>`},
+ {id:7,name:"Нежный букет хризантем",price:2490,old:2900,rating:4.7,
+  keys:["нежный букет хризантем","махровые хризантемы купить","букет хризантем краснодар","хризантемы с доставкой","цветы для мамы купить"],
+  short:"7 махровых хризантем кремового, лавандового и белого оттенков.",
+  info:"images/info_7.png",
+  images:["images/2.19.jpg","images/2.20.jpg","images/2.21.jpg"],
+  desc:`<p>Нежный букет хризантем — лёгкая, воздушная композиция для тех, кто ценит красоту в её естественном проявлении. Здесь мы используем махровые сорта с крупными соцветиями. В букете 7 цветков кремового, лавандового и белого оттенков. <strong>Нежный букет хризантем</strong> — идеальный выбор для подарка маме, бабушке, сестре или подруге. Каждый цветок напоминает маленькое солнышко с множеством тонких лепестков.</p><p>Хризантемы этого сорта отличаются нежной текстурой: они мягкие, пушистые, их хочется трогать. Аромат очень лёгкий, едва уловимый, с травянистыми нотами. <strong>Махровые хризантемы купить</strong> в Краснодаре можно с доставкой в день заказа. Букет не выглядит вычурно или пафосно, но говорит о внимании и заботе. Хризантемы ассоциируются с домашним уютом, теплом и благополучием.</p><p>Такой букет уместен на день рождения, 8 Марта, День матери или просто как сюрприз без повода. Его можно поставить в спальне, гостиной или на рабочем столе — благодаря нежным оттенкам он не отвлекает, но создаёт хорошее настроение. Стойкость хризантем — до 3 недель при регулярной смене воды. <strong>Букет хризантем Краснодар</strong> — это маленькая благодарность и большой комплимент.</p><p>В композицию мы добавили веточки эвкалипта и несколько колосков лаванды. Это не только украшает букет, но и наполняет его тонким, успокаивающим ароматом. Упаковка — крафтовая бумага с тиснением в виде цветочного узора и кружевная лента. Букет оформлен в стиле бохо, который сейчас очень популярен. <strong>Хризантемы с доставкой</strong> — это природа и её дары.</p><p>Наши хризантемы выращены в Краснодарском крае на местных фермах. Мы срезаем их ранним утром и в тот же день собираем букеты. Это гарантирует максимальную свежесть и стойкость. <strong>Цветы для мамы купить</strong> с доставкой по Краснодару — просто. Lavandaland дарит возможность радовать близких красивыми букетами без лишних затрат. Нежный букет хризантем — это огромная порция позитива.</p>`},
+ {id:8,name:"Розовые пионы",price:3990,old:4500,rating:5.0,
+  keys:["розовые пионы купить","пионы с доставкой краснодар","букет пионов цена","заказать пионы недорого","пионы Сара Бернар"],
+  short:"5 пионов сорта Сара Бернар. Раскрываются до 15 см в диаметре.",
+  info:"images/info_8.png",
+  images:["images/2.22.jpg","images/2.23.jpg","images/2.24.jpg"],
+  desc:`<p>Розовые пионы — самый желанный и фотогеничный букет в нашей коллекции. Пионы уже много лет удерживают пальму первенства среди срезанных цветов, и этому есть объяснение. Их крупные махровые бутоны, нежный аромат и пастельные оттенки создают ощущение праздника и беззаботности. Наш букет состоит из 5 пионов сорта 'Сара Бернар'. <strong>Розовые пионы купить</strong> в Краснодаре можно с доставкой в день заказа.</p><p>В полураспущенном виде бутоны достигают 10 сантиметров, а при полном раскрытии — всех 15. Лепестки имеют нежно-розовый цвет с жемчужным отливом и бархатистую текстуру. Аромат сладкий, с нотками розы и свежего огурца. <strong>Пионы Сара Бернар</strong> — символ процветания, богатства и счастливой любви. Их дарят на свадьбу, годовщину, день рождения или просто так, чтобы поднять настроение.</p><p>Букет розовых пионов способен растопить сердце любой девушки или женщины. Он настолько красив, что не требует сложной упаковки — мы используем лишь крафтовую бумагу и кружевную ленту. Пионы также очень популярны у невест: многие выбирают именно этот букет для выкупа или фотосессии. <strong>Букет пионов цена</strong> доступна — красота не должна быть дорогой.</p><p>Уход за пионами имеет особенности. Они не любят жару и сквозняки. Оптимальная температура — 18–20 градусов. Вода комнатной температуры, стебли подрезать под острым углом. Раз в день опрыскивайте лепестки. При соблюдении условий пионы радуют свежестью до 10 дней. Мы срезаем их в стадии плотного бутона, чтобы они распустились уже у получателя. <strong>Пионы с доставкой Краснодар</strong> — это магия вручения.</p><p>Наши пионы привозятся из Нидерландов напрямую от проверенных поставщиков. Мы работаем с плантациями, которые специализируются на пионах более 30 лет. Каждый цветок проходит контроль: плотность бутона, цвет лепестков и упругость стебля. <strong>Заказать пионы недорого</strong> с доставкой по Краснодару — просто. Розовые пионы — это эмоции, которые остаются в памяти надолго. Позвольте себе эту радость вместе с Lavandaland.</p>`},
+ {id:9,name:"Нежные диантусы",price:1990,old:2350,rating:4.6,
+  keys:["диантусы купить","турецкая гвоздика букет","диантусы с доставкой цена","недорогой букет краснодар","диантусы недорого"],
+  short:"7 стеблей диантуса, до 70 мелких цветков. Стойкость до 20 дней.",
+  info:"images/info_9.png",
+  images:["images/2.25.jpg","images/2.26.jpg","images/2.27.jpg"],
+  desc:`<p>Нежные диантусы — букет для тех, кто ищет что-то необычное, воздушное и при этом очень бюджетное. Диантусы, которые также называют турецкой гвоздикой, отличаются от обычной гвоздики более изящной формой: лепестки имеют зубчатый край, а цветки собраны в небольшие соцветия-шапочки. В нашем букете 7 стеблей диантуса, на каждом распускается до 10 мелких цветков белого, розового и сиреневого оттенков. <strong>Диантусы купить</strong> в Краснодаре можно с доставкой в день заказа.</p><p>В общей сложности в букете получается около 70 маленьких цветочков! Это создаёт эффект невероятной пышности и лёгкости. <strong>Турецкая гвоздика букет</strong> — настоящий рекордсмен по стойкости. При правильном уходе они стоят в вазе до 18–20 дней! Они не вянут, не осыпаются и не теряют цвет. Диантусы совершенно неприхотливы: достаточно раз в 3 дня менять воду.</p><p>Это делает их идеальным выбором для тех, кто редко бывает дома. Аромат диантусов очень лёгкий, едва уловимый, с пряными нотками. <strong>Диантусы с доставкой цена</strong> — одна из самых доступных. Букет — прекрасный подарок для учителя, коллеги, начальницы или просто как знак внимания. Он не выглядит пафосно, но говорит о том, что вы помните о человеке и цените его.</p><p>Диантусы часто дарят творческим людям: художникам, музыкантам, писателям — считается, что их зубчатые лепестки вдохновляют на создание нового. Упаковка — прозрачная флористическая плёнка с сеткой и атласная лента розового цвета. Мы используем минимум декора, чтобы не отвлекать внимание от самих цветов. <strong>Недорогой букет Краснодар</strong> — это реально.</p><p>Наши диантусы выращены в Краснодарском крае на местных фермах. Мы срезаем их ранним утром, когда они максимально насыщены влагой, и в тот же день собираем букеты. <strong>Диантусы недорого</strong> с доставкой по Краснодару — отличный способ порадовать близкого человека без больших затрат. Закажите сегодня — и они будут радовать вас почти целый месяц!</p>`},
+ {id:10,name:"Букет ромашек",price:1790,old:2100,rating:4.8,
+  keys:["букет ромашек купить","полевые ромашки букет","ромашки с доставкой краснодар","букет ромашек цена","ромашки недорого"],
+  short:"25 свежих полевых ромашек с лавандой и гипсофилой. Стойкость 7–10 дней.",
+  info:"images/info_10.png",
+  images:["images/2.28.jpg","images/2.29.jpg","images/2.30.jpg"],
+  desc:`<p>Букет ромашек — это искренность, чистота и душевная теплота, заключённые в простые, но такие трогательные полевые цветы. В нашем букете 25 свежих ромашек с ярко-белыми лепестками и золотисто-жёлтыми серединками. <strong>Букет ромашек купить</strong> в Краснодаре можно с доставкой в день заказа. Ромашки — символ русской природы, детства и беззаботности. Они дарят ощущение лета, даже если за окном зима.</p><p>Букет ромашек никогда не выглядит вычурно или пафосно, но всегда вызывает улыбку и умиление. Это идеальный подарок для человека, который ценит искренность и простоту. <strong>Полевые ромашки букет</strong> удивительно стойкие: при правильном уходе они стоят в вазе до 7–10 дней. Они не требуют сложного ухода: достаточно раз в два дня менять воду и подрезать стебли. Ромашки не любят жару, лучшее место — прохладная тень.</p><p>Аромат у ромашек очень лёгкий, травянистый, с нотками яблока и мёда. Он не перегружает восприятие, но создаёт ощущение уюта и спокойствия. <strong>Ромашки с доставкой Краснодар</strong> — это маленькое признание в симпатии и большая порция хорошего настроения. В нашем букете мы дополнили ромашки веточками лаванды и гипсофилы. Лаванда придаёт тонкий, успокаивающий аромат, а гипсофила добавляет воздушности и объёма.</p><p>Упаковка — джутовая сетка и крафтовая бумага с тиснением. Мы намеренно отказываемся от глянца и синтетики, чтобы подчеркнуть натуральность букета. <strong>Букет ромашек цена</strong> — одна из самых доступных. Такой букет уместен на 8 Марта, День учителя, новоселье или просто как знак внимания без повода. Его можно подарить коллеге, подруге, маме или бабушке.</p><p>Наши ромашки выращены на экологически чистых полях Краснодарского края без химических удобрений. Мы срезаем их ранним утром и в тот же день собираем букеты. <strong>Ромашки недорого</strong> с доставкой по Краснодару — это лето в вашем доме. Закажите букет ромашек сегодня — и пусть в доме всегда будет лето!</p>`}
+];
+
+function escapeXml(s){return String(s).replace(/[<>&'"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;',"'":'&apos;','"':'&quot;'}[c]));}
+
+let cart = JSON.parse(localStorage.getItem('lav_cart')||'[]');
+let user = JSON.parse(localStorage.getItem('lav_user')||'null');
+let points = parseInt(localStorage.getItem('lav_points')||'0');
+let promoApplied = null;
+const PROMOS = {PION15:0.15, LAV10:0.10, LOVE20:0.20};
+let reviews = JSON.parse(localStorage.getItem('lav_reviews')||'null') || [
+  {n:"Екатерина",t:"Заказывала лавандовые розы — красота невероятная! Стояли ровно 14 дней.",d:"12.11.2025"},
+  {n:"Дмитрий",t:"Букет из 15 красных роз — жена в восторге. Доставили вовремя.",d:"08.11.2025"},
+  {n:"Ольга",t:"Ромашки просто чудо! Свежие, пахнут летом. Спасибо Lavandaland!",d:"02.11.2025"}
+];
+
+const ORDER_STATUSES = [
+  {key:'processing', label:'Обработка заказа'},
+  {key:'assembling', label:'Сборка букета'},
+  {key:'ready', label:'Заказ готов'},
+  {key:'delivering', label:'В доставке'},
+  {key:'delivered', label:'Доставлен'}
+];
+let orders = JSON.parse(localStorage.getItem('lav_orders')||'[]');
+let usersList = JSON.parse(localStorage.getItem('lav_users_list')||'[]');
+function saveOrders(){localStorage.setItem('lav_orders',JSON.stringify(orders));}
+function saveUsersList(){localStorage.setItem('lav_users_list',JSON.stringify(usersList));}
+
+let qmProductId=null, qmQtyValue=1;
+function openQtyModal(id){
+  const p=PRODUCTS.find(x=>x.id===id); if(!p)return;
+  qmProductId=id; qmQtyValue=1;
+  document.getElementById('qmTitle').textContent=p.name;
+  document.getElementById('qmPrice').textContent=`${p.price} ₽ за букет`;
+  document.getElementById('qmQty').value=1;
+  document.getElementById('qmTotal').textContent=p.price+' ₽';
+  document.getElementById('qtyModal').classList.add('open');
+}
+function qmChange(delta){
+  const p=PRODUCTS.find(x=>x.id===qmProductId); if(!p)return;
+  qmQtyValue=Math.max(1,qmQtyValue+delta);
+  document.getElementById('qmQty').value=qmQtyValue;
+  document.getElementById('qmTotal').textContent=(p.price*qmQtyValue)+' ₽';
+}
+function qmNormalize(){
+  const p=PRODUCTS.find(x=>x.id===qmProductId); if(!p)return;
+  let v=parseInt(document.getElementById('qmQty').value)||1;
+  qmQtyValue=Math.max(1,v);
+  document.getElementById('qmQty').value=qmQtyValue;
+  document.getElementById('qmTotal').textContent=(p.price*qmQtyValue)+' ₽';
+}
+function qmConfirm(){
+  const p=PRODUCTS.find(x=>x.id===qmProductId); if(!p)return;
+  const ex=cart.find(x=>x.id===qmProductId);
+  if(ex) ex.qty+=qmQtyValue; else cart.push({id:qmProductId,name:p.name,price:p.price,qty:qmQtyValue});
+  saveCart(); renderCart();
+  closeModal('qtyModal');
+  openCart();
+}
+
+function toggleCardFields(){
+  const method=document.getElementById('payMethod').value;
+  document.getElementById('cardFields').classList.toggle('show', method==='card');
+}
+function formatCard(el){
+  let v=el.value.replace(/\D/g,'').slice(0,16);
+  el.value=v.replace(/(.{4})/g,'$1 ').trim();
+}
+function formatExp(el){
+  let v=el.value.replace(/\D/g,'').slice(0,4);
+  if(v.length>=3) v=v.slice(0,2)+'/'+v.slice(2);
+  el.value=v;
+}
+
+function buildInfoImg(p){
+  return `<img src="${p.info}" alt="${escapeXml(p.name)} — инфографика" loading="lazy"
+    onerror="this.onerror=null; this.src='data:image/svg+xml;utf8,'+encodeURIComponent(fallbackSVG(${p.id})); document.getElementById('imgHint') && (document.getElementById('imgHint').style.display='block', document.getElementById('imgHint').textContent='⚠️ Не найдены файлы инфографики: ${p.info}. Проверь папку images и имя файла.');">`;
+}
+function fallbackSVG(id){
+  const p=PRODUCTS.find(x=>x.id===id);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 220"><rect width="400" height="220" fill="#f5e9e0"/><text x="20" y="50" font-size="16" fill="#6b5a4e" font-family="sans-serif">Инфографика не найдена</text><text x="20" y="90" font-size="14" fill="#a1684a" font-family="sans-serif">${p.info}</text><text x="20" y="130" font-size="13" fill="#3d3530" font-family="sans-serif">${escapeXml(p.name)}</text><text x="20" y="180" font-size="12" fill="#6b5a4e" font-family="sans-serif">${p.price} ₽</text></svg>`;
+}
+
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  const el=document.getElementById('page-'+id);
+  if(el) el.classList.add('active');
+  document.querySelectorAll('#mainNav a').forEach(a=>a.classList.toggle('active',a.dataset.page===id));
+  window.scrollTo({top:0,behavior:'smooth'});
+  if(id==='contacts') setTimeout(initContactsMap,200);
+  if(id==='home') setTimeout(initHomeMap,200);
+  if(id==='analytics') renderAnalytics();
+  if(id==='admin') renderAdmin();
+  history.pushState({page:id},'','#'+id);
+}
+document.querySelectorAll('#mainNav a').forEach(a=>{
+  a.addEventListener('click',e=>{e.preventDefault();showPage(a.dataset.page);});
+});
+
+let homeMapDone=false, contactsMapDone=false;
+const BRANCHES=[
+ {name:'Центральный',addr:'ул. Красная, 120',c:[45.0355,38.9753]},
+ {name:'Северная',addr:'ул. Северная, 85',c:[45.0480,38.9700]},
+ {name:'Ставропольская',addr:'ул. Ставропольская, 45',c:[45.0210,38.9900]},
+ {name:'Московская',addr:'ул. Московская, 33',c:[45.0680,38.9650]},
+ {name:'Героев',addr:'ул. Героев, 27',c:[45.0260,38.9820]}
+];
+function makeMap(elId,center,zoom){
+  const el=document.getElementById(elId); if(!el) return null;
+  const m=L.map(elId).setView(center,zoom);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
+  const icon=L.divIcon({className:'',html:'<div style="background:#c28a6b;color:#fff;border:3px solid #fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.3)">🌸</div>',iconSize:[30,30],iconAnchor:[15,30]});
+  BRANCHES.forEach(b=>L.marker(b.c,{icon}).addTo(m).bindPopup(`<b>🌸 ${b.name}</b><br>${b.addr}`));
+  return m;
+}
+function initHomeMap(){ if(homeMapDone)return; makeMap('homeMap',[45.0355,38.9753],12); homeMapDone=true; }
+function initContactsMap(){ if(contactsMapDone)return; makeMap('contactsMap',[45.0355,38.9753],13); contactsMapDone=true; }
+
+function productCard(p,i){
+  return `<div class="card" onclick="openProductModal(${p.id})">
+    <div class="info-img">${buildInfoImg(p)}</div>
+    <div class="card-body">
+      <div class="card-title">${p.name}</div>
+      <div class="card-rating">★ ${p.rating} · ${p.short}</div>
+      <div class="card-price">${p.price} ₽ <span style="color:var(--muted);font-size:.85rem;text-decoration:line-through">${p.old} ₽</span></div>
+      <button class="btn block" onclick="event.stopPropagation();openQtyModal(${p.id})">В корзину</button>
+    </div>
+  </div>`;
+}
+function renderCatalog(){
+  const g=document.getElementById('catalogGrid');
+  g.innerHTML=PRODUCTS.map((p,i)=>productCard(p,i)).join('');
+  document.getElementById('catalogCount').textContent=`Найдено: ${PRODUCTS.length} букетов`;
+}
+function renderFeatured(){
+  document.getElementById('featuredGrid').innerHTML=PRODUCTS.slice(0,4).map((p,i)=>productCard(p,i)).join('');
+}
+
+function liveSearch(){
+  const q=document.getElementById('searchInput').value.trim().toLowerCase();
+  if(!q){renderCatalog();return;}
+  const res=PRODUCTS.filter(p=>p.name.toLowerCase().includes(q)||p.desc.toLowerCase().includes(q)||p.keys.some(k=>k.includes(q)));
+  document.getElementById('catalogGrid').innerHTML=res.length?res.map((p,i)=>productCard(p,i)).join(''):'<p style="color:var(--muted)">Ничего не найдено</p>';
+  document.getElementById('catalogCount').textContent=`Найдено: ${res.length}`;
+  showPage('catalog');
+}
+function doSearch(){liveSearch();}
+
+function openProductModal(id){
+  const p=PRODUCTS.find(x=>x.id===id);
+  document.getElementById('pmTitle').textContent=p.name;
+  document.getElementById('pmPrice').innerHTML=`${p.price} ₽ <span style="color:var(--muted);font-size:.9rem;text-decoration:line-through">${p.old} ₽</span>`;
+  document.getElementById('pmDesc').innerHTML=p.desc;
+  document.getElementById('pmTags').innerHTML=p.keys.map(k=>`<span class="tag">${k}</span>`).join('');
+  const gal=[];
+  gal.push(`<img src="${p.info}" alt="${p.name} — инфографика" onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,'+encodeURIComponent(fallbackSVG(${p.id}))">`);
+  p.images.forEach(src=>gal.push(`<img src="${src}" alt="${p.name}" loading="lazy">`));
+  document.getElementById('pmGallery').innerHTML=gal.join('');
+  document.getElementById('pmAdd').onclick=()=>{closeModal('productModal');openQtyModal(id);};
+  document.getElementById('productModal').classList.add('open');
+}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+
+function saveCart(){localStorage.setItem('lav_cart',JSON.stringify(cart));}
+function addToCart(id){
+  const p=PRODUCTS.find(x=>x.id===id);
+  const ex=cart.find(x=>x.id===id);
+  if(ex) ex.qty++; else cart.push({id,name:p.name,price:p.price,qty:1});
+  saveCart(); renderCart();
+}
+function changeQty(id,delta){
+  const it=cart.find(x=>x.id===id); if(!it)return;
+  it.qty+=delta;
+  if(it.qty<=0) cart=cart.filter(x=>x.id!==id);
+  saveCart(); renderCart();
+}
+function removeItem(id){cart=cart.filter(x=>x.id!==id);saveCart();renderCart();}
+function renderCart(){
+  const box=document.getElementById('cartItems');
+  if(!cart.length){box.innerHTML='<p style="color:var(--muted);font-size:.9rem">Корзина пуста</p>';}
+  else box.innerHTML=cart.map(i=>`<div class="cart-item"><div><b>${i.name}</b><br><span style="color:var(--muted);font-size:.82rem">${i.price} ₽</span></div><div class="qty-box"><button onclick="changeQty(${i.id},-1)">−</button><span>${i.qty}</span><button onclick="changeQty(${i.id},1)">+</button><button onclick="removeItem(${i.id})" style="border:none;background:none;color:var(--err)">🗑</button></div></div>`).join('');
+  const subtotal=cart.reduce((s,i)=>s+i.price*i.qty,0);
+  const discount=promoApplied?Math.round(subtotal*promoApplied):0;
+  const total=subtotal-discount;
+  document.getElementById('cartTotal').textContent=total+' ₽'+(discount?` (скидка ${discount} ₽)`:'');
+  document.getElementById('cartCount').textContent=cart.reduce((s,i)=>s+i.qty,0);
+  document.getElementById('pointsInfo').textContent=`Будет начислено баллов: +${Math.floor(total/100)}`;
+}
+function openCart(){document.getElementById('cartPanel').classList.add('open');renderCart();toggleCardFields();}
+function closeCart(){document.getElementById('cartPanel').classList.remove('open');}
+function applyPromo(){
+  const code=document.getElementById('promoInput').value.trim().toUpperCase();
+  if(PROMOS[code]){promoApplied=PROMOS[code];document.getElementById('promoStatus').textContent=`✅ Промокод применён: −${PROMOS[code]*100}%`;document.getElementById('promoStatus').style.color='var(--ok)';}
+  else{promoApplied=null;document.getElementById('promoStatus').textContent='❌ Неверный промокод';document.getElementById('promoStatus').style.color='var(--err)';}
+  renderCart();
+}
+
+function checkout(){
+  if(!cart.length){alert('Корзина пуста');return;}
+  if(!user){document.getElementById('needAuthModal').classList.add('open');return;}
+  if(!document.getElementById('consentPD').checked){alert('Необходимо согласие на обработку персональных данных');return;}
+  const method=document.getElementById('payMethod').value;
+  if(method==='card'){
+    const num=document.getElementById('cardNum').value.replace(/\s/g,'');
+    const exp=document.getElementById('cardExp').value;
+    const cvc=document.getElementById('cardCvc').value;
+    const name=document.getElementById('cardName').value.trim();
+    if(num.length!==16){alert('Номер карты — 16 цифр');return;}
+    if(!/^\d{2}\/\d{2}$/.test(exp)){alert('Срок действия — ММ/ГГ');return;}
+    if(cvc.length!==3){alert('CVC — 3 цифры');return;}
+    if(!name){alert('Укажите имя держателя');return;}
+  }
+  const subtotal=cart.reduce((s,i)=>s+i.price*i.qty,0);
+  const discount=promoApplied?Math.round(subtotal*promoApplied):0;
+  const total=subtotal-discount;
+  const earned=Math.floor(total/100);
+  points+=earned; localStorage.setItem('lav_points',points);
+  if(user){
+    user.history=user.history||[];
+    user.history.unshift({date:new Date().toLocaleString(),total,items:cart.length,pay:method});
+    localStorage.setItem('lav_user',JSON.stringify(user));
+  }
+  const order={
+    id:'ORD-'+(Date.now().toString().slice(-6)),
+    date:new Date().toLocaleString(),
+    total:total,
+    items:cart.map(i=>({name:i.name,qty:i.qty,price:i.price})),
+    pay:method,
+    status:'processing',
+    user:user.email,
+    userName:user.name,
+    userPhone:user.phone
+  };
+  orders.unshift(order);
+  saveOrders();
+  if(!usersList.find(u=>u.email===user.email)){
+    usersList.push({name:user.name,email:user.email,phone:user.phone});
+    saveUsersList();
+  }
+  cart=[];promoApplied=null;saveCart();renderCart();
+  document.getElementById('cartPanel').classList.remove('open');
+  document.getElementById('orderModal').classList.add('open');
+  const email=user?.email||'client@lavandaland.ru';
+  console.log(`[Эмуляция] УТП-письмо отправлено на ${email}`);
+  renderUserOrders();
+}
+
+let authMode='login';
+function openAuth(){
+  if(user){showPage('account');return;}
+  document.getElementById('authModal').classList.add('open');
+}
+function toggleAuthMode(){
+  authMode=authMode==='login'?'register':'login';
+  document.getElementById('authTitle').textContent=authMode==='login'?'Вход':'Регистрация';
+  document.getElementById('authSubmit').textContent=authMode==='login'?'Войти':'Зарегистрироваться';
+  document.getElementById('authSwitch').textContent=authMode==='login'?'Нет аккаунта? Регистрация':'Уже есть аккаунт? Вход';
+}
+function submitAuth(){
+  const name=document.getElementById('authName').value.trim();
+  const phone=document.getElementById('authPhone').value.trim();
+  const email=document.getElementById('authEmail').value.trim();
+  if(!name||!phone||!email){alert('Заполните все поля');return;}
+  if(!/^\S+@\S+\.\S+$/.test(email)){alert('Некорректный email');return;}
+  user={name,phone,email,history:[]};
+  localStorage.setItem('lav_user',JSON.stringify(user));
+  if(!usersList.find(u=>u.email===email)){
+    usersList.push({name,email,phone});
+    saveUsersList();
+  }
+  closeModal('authModal');
+  updateUserUI();
+  showPage('account');
+  console.log(`[Эмуляция] Регистрационное УТП отправлено на ${email}`);
+}
+function logout(){user=null;localStorage.removeItem('lav_user');updateUserUI();showPage('home');}
+function updateUserUI(){
+  const lbl=document.getElementById('userLabel');
+  const accLink=document.getElementById('accountLink');
+  if(user){
+    lbl.textContent=user.name.split(' ')[0];
+    accLink.style.display='inline-block';
+    document.getElementById('accName').textContent=user.name;
+    document.getElementById('accPhone').textContent=user.phone;
+    document.getElementById('accEmail').textContent=user.email;
+    const level=points>=3000?'Платина':points>=1500?'Золото':points>=500?'Серебро':'Бронза';
+    document.getElementById('accLevel').textContent=level;
+    document.getElementById('accPoints').textContent=points;
+    document.getElementById('levelFill').style.width=Math.min(100,(points%500)/5)+'%';
+    renderUserOrders();
+  } else {
+    lbl.textContent='Войти';
+    accLink.style.display='none';
+  }
+}
+
+function renderUserOrders(){
+  const box=document.getElementById('accDelivery');
+  const hist=document.getElementById('accHistory');
+  if(!user){box.innerHTML='<p style="color:var(--muted)">Войдите, чтобы увидеть статус доставки.</p>';return;}
+  const myOrders=orders.filter(o=>o.user===user.email);
+  if(!myOrders.length){
+    box.innerHTML='<p style="color:var(--muted)">Нет активных заказов</p>';
+    hist.innerHTML='<p style="color:var(--muted)">Покупок пока нет</p>';
+    return;
+  }
+  const last=myOrders[0];
+  const currentIdx=ORDER_STATUSES.findIndex(s=>s.key===last.status);
+  box.innerHTML=`
+    <p style="font-weight:700;color:var(--accent-dark)">Заказ ${last.id} от ${last.date} — ${last.total} ₽</p>
+    <div class="status-stepper">
+      ${ORDER_STATUSES.map((s,i)=>`<div class="status-step ${i<currentIdx?'done':i===currentIdx?'active':''}"><span class="step-num">${i<currentIdx?'✓':i+1}</span>${s.label}</div>`).join('')}
+    </div>
+  `;
+  hist.innerHTML=myOrders.map(o=>{
+    const idx=ORDER_STATUSES.findIndex(s=>s.key===o.status);
+    return `<p style="border-bottom:1px solid var(--border);padding:.4rem 0">${o.date} — ${o.total} ₽ · ${o.items.reduce((s,i)=>s+i.qty,0)} тов. · <b>${ORDER_STATUSES[idx]?.label||''}</b></p>`;
+  }).join('');
+}
+
+function renderReviews(){
+  document.getElementById('reviewsList').innerHTML=reviews.map(r=>`<div class="accordion"><summary style="padding:.9rem 1rem;font-weight:700">${escapeXml(r.n)} · ${r.d}</summary><p>${escapeXml(r.t)}</p></div>`).join('');
+}
+function addReview(){
+  const n=document.getElementById('revName').value.trim()||'Аноним';
+  const t=document.getElementById('revText').value.trim();
+  if(!t)return;
+  reviews.unshift({n,t,d:new Date().toLocaleDateString()});
+  localStorage.setItem('lav_reviews',JSON.stringify(reviews));
+  document.getElementById('revName').value='';document.getElementById('revText').value='';
+  renderReviews();
+}
+
+const BLOG=[
+ {t:"Как продлить жизнь букету: 7 советов флориста",d:"Экспертное мнение основательницы Lavandaland Анны.",html:`<ol>
+   <li>Меняйте воду каждые 2 дня — свежая вода не даёт бактериям размножаться.</li>
+   <li>Подрезайте стебли под углом 45° — так цветок лучше впитывает влагу.</li>
+   <li>Удаляйте нижние листья — они не должны касаться воды, иначе начнут гнить.</li>
+   <li>Держите вазу вдали от батарей и прямых солнечных лучей.</li>
+   <li>Опрыскивайте лепестки водой из пульверизатора — особенно полезно для пионов и роз.</li>
+   <li>Используйте питательный гель или саше для цветов — продлевает свежесть на 2–3 дня.</li>
+   <li>Не ставьте цветы рядом с фруктами — этилен ускоряет увядание.</li>
+ </ol>`},
+ {t:"Инструкция: как выбрать букет для любого повода",d:"Гид по событиям: день рождения, свадьба, свидание.",html:`<ol>
+   <li>Для романтического свидания — пионы и лавандовые розы.</li>
+   <li>Для коллеги или учителя — кустовые хризантемы или диантусы.</li>
+   <li>Для мамы или бабушки — нежные диантусы или ромашки.</li>
+   <li>Для важного признания — 15 красных роз.</li>
+   <li>Для свадьбы — розовые пионы или французские розы.</li>
+ </ol>`},
+ {t:"Почему пионы — главный тренд сезона",d:"Разбираем флористические тренды.",html:`<ol>
+   <li>Пионы сорта Сара Бернар — символ процветания и богатства.</li>
+   <li>Их бутоны раскрываются до 15 см в диаметре.</li>
+   <li>Стойкость — до 10 дней при правильном уходе.</li>
+   <li>Пастельные оттенки подходят для любого интерьера.</li>
+   <li>Пионы — фавориты невест и фотографов.</li>
+ </ol>`}
+];
+function renderBlog(){
+  document.getElementById('blogList').innerHTML=BLOG.map(b=>`<div class="accordion"><summary style="padding:.9rem 1rem;font-weight:700;color:var(--accent-dark)">${b.t}</summary><p style="color:var(--muted);font-size:.85rem;margin-bottom:.4rem;padding:0 1rem">${b.d}</p><div style="padding:0 1rem 1rem;line-height:1.7;color:var(--muted)">${b.html}</div></div>`).join('');
+}
+
+const NEWS=[
+ {d:"10.12.2025",t:"Открыли 5-й филиал на ул. Героев!",b:"Теперь вы можете забрать заказ ещё ближе к дому."},
+ {d:"01.12.2025",t:"Запустили систему баллов!",b:"1 балл = 1 ₽. Копите и получайте скидки."},
+ {d:"15.11.2025",t:"Новогодние букеты уже в каталоге",b:"Хвойные композиции и праздничные упаковки."}
+];
+function renderNews(){
+  document.getElementById('newsList').innerHTML=NEWS.map(n=>`<div style="background:var(--card);border:1px solid var(--border);border-radius:20px;padding:1.2rem;margin-bottom:.8rem"><span class="tag">${n.d}</span><h3>${n.t}</h3><p style="color:var(--muted);margin-top:.4rem">${n.b}</p></div>`).join('');
+}
+
+const FAQ=[
+ {q:"Как быстро осуществляется доставка?",a:"По Краснодару — в день заказа. При заказе от 3000 ₽ доставка бесплатная."},
+ {q:"Можно ли забрать заказ самому?",a:"Да, в любом из 5 филиалов. Адреса указаны в разделе «Контакты»."},
+ {q:"Что делать, если букет завял?",a:"Свяжитесь с нами в течение 48 часов — заменим букет или вернём деньги."},
+ {q:"Как работают баллы?",a:"1 балл = 1 ₽ скидки. Начисляются автоматически за каждый заказ."},
+ {q:"Можно ли оплатить при получении?",a:"Да, доступны: карта, СБП и оплата при получении."}
+];
+function renderFAQ(){
+  document.getElementById('faqList').innerHTML=FAQ.map(f=>`<div class="accordion"><summary>${f.q}</summary><p>${f.a}</p></div>`).join('');
+}
+
+function renderAnalytics(){
+  const box=document.getElementById('analyticsBox');
+  let html=`<p style="color:var(--muted);font-size:.9rem;margin-bottom:1rem">Демо-данные Вордстат за месяц (ноябрь 2025). Разбивка по предложениям.</p>`;
+  PRODUCTS.forEach((p,idx)=>{
+    const freq=idx<3?'ВЧ':idx<7?'СЧ':'НЧ';
+    html+=`<div style="background:var(--card);border:1px solid var(--border);border-radius:20px;padding:1.2rem;margin-bottom:1rem"><h3 style="font-size:1.1rem">${p.name} <span class="tag">${freq}</span></h3><table class="analytics-table"><thead><tr><th>Ключевая фраза</th><th>Частота</th><th>Тип</th><th>Предложение-носитель</th></tr></thead><tbody>${p.keys.map((k,i)=>`<tr><td>${k}</td><td>${(Math.floor(Math.random()*9000)+500)}</td><td>${freq}</td><td>«${p.desc.split('</p>')[i%p.desc.split('</p>').length].replace(/<[^>]+>/g,'').slice(0,70)}...»</td></tr>`).join('')}</tbody></table></div>`;
+  });
+  box.innerHTML=html;
+}
+
+function sendFeedback(){
+  const name=document.getElementById('fbName').value.trim();
+  const email=document.getElementById('fbEmail').value.trim();
+  const msg=document.getElementById('fbMsg').value.trim();
+  const st=document.getElementById('fbStatus');
+  if(!email||!/^\S+@\S+\.\S+$/.test(email)){st.style.color='var(--err)';st.textContent='❌ Укажите корректный email — без него отправить нельзя';return;}
+  if(!msg){st.style.color='var(--err)';st.textContent='❌ Напишите сообщение';return;}
+  st.style.color='var(--ok)';st.textContent='✅ Сообщение отправлено! Ответ придёт на '+email;
+  console.log(`[Эмуляция] Обратная связь от ${name||'Аноним'} (${email}): ${msg}`);
+  document.getElementById('fbName').value='';document.getElementById('fbEmail').value='';document.getElementById('fbMsg').value='';
+}
+
+function toggleChat(){document.getElementById('chatWindow').classList.toggle('open');}
+function sendChat(){
+  const inp=document.getElementById('chatInput');
+  const txt=inp.value.trim(); if(!txt)return;
+  const body=document.getElementById('chatBody');
+  body.innerHTML+=`<div class="chat-msg user">${escapeXml(txt)}</div>`;
+  inp.value='';body.scrollTop=body.scrollHeight;
+  setTimeout(()=>{
+    const replies=["Спасибо за вопрос! Менеджер скоро ответит.","Уточните, пожалуйста, детали заказа.","Мы работаем ежедневно 09:00–21:00.","Позвоните на горячую линию: +7 (918) 656-18-77."];
+    body.innerHTML+=`<div class="chat-msg bot">${replies[Math.floor(Math.random()*replies.length)]}</div>`;
+    body.scrollTop=body.scrollHeight;
+  },700);
+}
+
+function toggleTheme(){
+  document.body.classList.toggle('dark');
+  localStorage.setItem('lav_dark',document.body.classList.contains('dark')?'1':'0');
+}
+if(localStorage.getItem('lav_dark')==='1')document.body.classList.add('dark');
+
+function initTimer(){
+  const end=new Date(); end.setDate(end.getDate()+3);
+  const box=document.getElementById('promoTimer');
+  function tick(){
+    const diff=end-new Date(); if(diff<=0){box.innerHTML='<b>Акция завершена</b>';return;}
+    const d=Math.floor(diff/86400000),h=Math.floor(diff/3600000)%24,m=Math.floor(diff/60000)%60,s=Math.floor(diff/1000)%60;
+    box.innerHTML=`<div class="timer-box"><b>${d}</b><span>дн</span></div><div class="timer-box"><b>${h}</b><span>ч</span></div><div class="timer-box"><b>${m}</b><span>мин</span></div><div class="timer-box"><b>${s}</b><span>сек</span></div>`;
+  }
+  tick(); setInterval(tick,1000);
+}
+
+const DOCS={
+ terms:{t:"Пользовательское соглашение",b:`
+  <p>Настоящее Пользовательское соглашение (далее — Соглашение) регулирует отношения между Индивидуальным предпринимателем <strong>Дыбовой Анастасией Сергеевной</strong> (ИНН 231200000000, ОГРНИП 320231200000000, адрес: г. Краснодар, ул. Красная, 120), далее — «Администрация сайта», и любым лицом, использующим сайт Lavandaland (далее — «Пользователь»).</p>
+  <p><strong>1. Общие положения.</strong> Используя сайт, Пользователь подтверждает, что ознакомлен и согласен с условиями Соглашения. Если Пользователь не согласен с условиями — он должен прекратить использование сайта. Соглашение может быть изменено Администрацией в одностороннем порядке без предварительного уведомления.</p>
+  <p><strong>2. Предмет соглашения.</strong> Администрация предоставляет Пользователю возможность просматривать каталог товаров, оформлять заказы, получать информацию о доставке, оставлять отзывы и пользоваться иными сервисами сайта. Все услуги предоставляются «как есть».</p>
+  <p><strong>3. Регистрация и личный кабинет.</strong> Пользователь обязуется предоставлять достоверные данные при регистрации (имя, телефон, email). Пользователь несёт ответственность за сохранность данных своего аккаунта. Администрация вправе заблокировать аккаунт при нарушении условий Соглашения.</p>
+  <p><strong>4. Оформление заказов.</strong> Заказ считается принятым после подтверждения менеджером. Администрация вправе отменить заказ при отсутствии товара или технической ошибке. Цены указаны в рублях и могут меняться без уведомления.</p>
+  <p><strong>5. Доставка и оплата.</strong> Доставка осуществляется по Краснодару в день заказа. Бесплатная доставка — при заказе от 3000 ₽. Оплата возможна банковской картой, через СБП или при получении.</p>
+  <p><strong>6. Возврат и обмен.</strong> Согласно законодательству РФ, свежесрезанные цветы возврату и обмену не подлежат. При обнаружении дефектов Пользователь может обратиться в течение 48 часов — Администрация заменит букет или вернёт деньги.</p>
+  <p><strong>7. Интеллектуальная собственность.</strong> Все материалы сайта (тексты, изображения, дизайн) являются собственностью Администрации. Копирование без письменного разрешения запрещено.</p>
+  <p><strong>8. Ответственность.</strong> Администрация не несёт ответственности за перебои в работе сайта, вызванные техническими причинами, действиями третьих лиц или форс-мажором.</p>
+  <p><strong>9. Заключительные положения.</strong> Соглашение вступает в силу с момента использования сайта. Споры решаются путём переговоров, при неудаче — в суде г. Краснодара. Контакты: info@lavandaland.ru, +7 (918) 656-18-77.</p>
+ `},
+ privacy:{t:"Политика конфиденциальности",b:`
+  <p>Настоящая Политика конфиденциальности определяет порядок обработки и защиты персональных данных пользователей сайта Lavandaland. Оператором персональных данных является Индивидуальный предприниматель <strong>Дыбова Анастасия Сергеевна</strong> (ИНН 231200000000, ОГРНИП 320231200000000).</p>
+  <p><strong>1. Какие данные мы собираем.</strong> При регистрации и оформлении заказа мы собираем: имя, номер телефона, адрес электронной почты, адрес доставки, историю покупок. Также автоматически собираются технические данные: IP-адрес, тип браузера, cookies, время посещения.</p>
+  <p><strong>2. Цели обработки.</strong> Персональные данные используются для: обработки и доставки заказов; связи с пользователем; улучшения качества сервиса; направления рекламных рассылок (только при согласии пользователя); выполнения требований законодательства.</p>
+  <p><strong>3. Правовые основания.</strong> Обработка осуществляется на основании согласия пользователя (ст. 6 ФЗ-152 «О персональных данных»), а также для исполнения договора купли-продажи.</p>
+  <p><strong>4. Хранение и защита.</strong> Данные хранятся на серверах, расположенных на территории РФ. Мы принимаем организационные и технические меры защиты: шифрование, ограничение доступа, регулярное резервное копирование. Срок хранения — 3 года с момента последнего заказа.</p>
+  <p><strong>5. Передача третьим лицам.</strong> Мы не продаём и не передаём персональные данные третьим лицам, кроме: курьерских служб (для доставки), платёжных систем (для оплаты), государственных органов (по запросу в рамках закона).</p>
+  <p><strong>6. Права пользователя.</strong> Пользователь имеет право: запросить информацию о своих данных; потребовать их исправления или удаления; отозвать согласие на обработку; обратиться в Роскомнадзор. Для реализации прав напишите на info@lavandaland.ru.</p>
+  <p><strong>7. Cookies.</strong> Сайт использует cookies для сохранения настроек (корзина, тема, авторизация). Пользователь может отключить cookies в настройках браузера, но это может нарушить работу сайта.</p>
+  <p><strong>8. Изменения политики.</strong> Мы вправе изменять Политику без уведомления. Актуальная версия всегда доступна на сайте. Дата последнего обновления: 15.12.2025.</p>
+ `},
+ pd:{t:"Обработка персональных данных",b:`
+  <p>Настоящее согласие на обработку персональных данных даётся пользователем Индивидуальному предпринимателю <strong>Дыбовой Анастасии Сергеевне</strong> (ИНН 231200000000, ОГРНИП 320231200000000) в соответствии с Федеральным законом от 27.07.2006 № 152-ФЗ «О персональных данных».</p>
+  <p><strong>1. Перечень данных.</strong> Согласие распространяется на следующие данные: фамилия, имя, отчество; номер телефона; адрес электронной почты; адрес доставки; история заказов; IP-адрес; данные cookies.</p>
+  <p><strong>2. Цели обработки.</strong> Данные обрабатываются в целях: оформления и доставки заказов; идентификации пользователя; информирования о статусе заказа; направления рекламных и информационных рассылок (при отдельном согласии); анализа качества обслуживания.</p>
+  <p><strong>3. Действия с данными.</strong> Согласие даётся на сбор, запись, систематизацию, накопление, хранение, уточнение, извлечение, использование, передачу (курьерам, платёжным системам), обезличивание, блокирование, удаление и уничтожение данных.</p>
+  <p><strong>4. Срок действия.</strong> Согласие действует с момента его предоставления (регистрация или оформление заказа) и до момента отзыва. Отзыв осуществляется письменным заявлением на info@lavandaland.ru. После отзыва данные удаляются в течение 30 дней, кроме случаев, предусмотренных законом.</p>
+  <p><strong>5. Права субъекта.</strong> Пользователь вправе: получить информацию о своих данных; требовать их уточнения, блокирования или уничтожения; отозвать согласие; обжаловать действия оператора в Роскомнадзоре или суде.</p>
+  <p><strong>6. Безопасность.</strong> Оператор принимает необходимые меры для защиты данных от несанкционированного доступа: ограничение доступа сотрудников, шифрование каналов связи, регулярный аудит безопасности.</p>
+  <p><strong>7. Заключительные положения.</strong> Оформляя заказ или регистрируясь на сайте, пользователь подтверждает, что ознакомлен с настоящим согласием и принимает его условия. Контакты оператора: info@lavandaland.ru, +7 (918) 656-18-77.</p>
+ `}
+};
+function openDoc(k){
+  document.getElementById('docTitle').textContent=DOCS[k].t;
+  document.getElementById('docBody').innerHTML=DOCS[k].b;
+  document.getElementById('docModal').classList.add('open');
+}
+
+/* ===== АДМИН-ПАНЕЛЬ ===== */
+const ADMIN_PASSWORD = 'admin123'; // ← поменяй на свой пароль
+let adminLogged = localStorage.getItem('lav_admin')==='1';
+function adminLogin(){
+  const p=document.getElementById('adminPass').value;
+  if(p===ADMIN_PASSWORD){
+    adminLogged=true;
+    localStorage.setItem('lav_admin','1');
+    document.getElementById('adminLogin').style.display='none';
+    document.getElementById('adminPanel').style.display='block';
+    renderAdmin();
+  } else {
+    document.getElementById('adminErr').textContent='❌ Неверный пароль';
+  }
+}
+function adminLogout(){
+  adminLogged=false;
+  localStorage.removeItem('lav_admin');
+  document.getElementById('adminLogin').style.display='block';
+  document.getElementById('adminPanel').style.display='none';
+  document.getElementById('adminPass').value='';
+  document.getElementById('adminErr').textContent='';
+  showPage('home');
+}
+function renderAdmin(){
+  if(adminLogged){
+    document.getElementById('adminLogin').style.display='none';
+    document.getElementById('adminPanel').style.display='block';
+  }
+  const box=document.getElementById('adminOrders');
+  if(!orders.length){box.innerHTML='<div class="admin-block"><p style="color:var(--muted)">Заказов пока нет.</p></div>';return;}
+
+  // Собираем уникальных пользователей
+  const userMap={};
+  orders.forEach(o=>{
+    if(!userMap[o.user]) userMap[o.user]={name:o.userName||'—',phone:o.userPhone||'—',email:o.user,orders:[]};
+    userMap[o.user].orders.push(o);
+  });
+
+  let html=`<div class="admin-block"><h3 style="margin-top:0">👥 Пользователи, оформившие заказы (${Object.keys(userMap).length})</h3>
+    <table class="admin-table"><thead><tr><th>Имя</th><th>Email</th><th>Телефон</th><th>Заказов</th><th>Сумма</th></tr></thead><tbody>
+    ${Object.values(userMap).map(u=>`<tr><td>${u.name}</td><td>${u.email}</td><td>${u.phone}</td><td>${u.orders.length}</td><td>${u.orders.reduce((s,o)=>s+o.total,0)} ₽</td></tr>`).join('')}
+    </tbody></table></div>`;
+
+  html+=`<div class="admin-block"><h3 style="margin-top:0">📦 Все заказы (${orders.length})</h3>
+    <table class="admin-table"><thead><tr><th>ID</th><th>Дата</th><th>Клиент</th><th>Состав</th><th>Сумма</th><th>Оплата</th><th>Статус</th></tr></thead><tbody>
+    ${orders.map(o=>`<tr>
+      <td>${o.id}</td>
+      <td>${o.date}</td>
+      <td>${o.userName||'—'}<br><span style="color:var(--muted)">${o.user||''}</span></td>
+      <td>${o.items.map(i=>`${i.name} ×${i.qty}`).join('<br>')}</td>
+      <td>${o.total} ₽</td>
+      <td>${o.pay}</td>
+      <td>
+        <select onchange="changeOrderStatus('${o.id}',this.value)">
+          ${ORDER_STATUSES.map(s=>`<option value="${s.key}" ${o.status===s.key?'selected':''}>${s.label}</option>`).join('')}
+        </select>
+      </td>
+    </tr>`).join('')}
+    </tbody></table></div>`;
+  box.innerHTML=html;
+}
+function changeOrderStatus(orderId, newStatus){
+  const o=orders.find(x=>x.id===orderId);
+  if(o){o.status=newStatus;saveOrders();renderUserOrders();renderAdmin();}
+  alert('Статус заказа '+orderId+' изменён на: '+ORDER_STATUSES.find(s=>s.key===newStatus).label);
+}
+
+function renderProductLanding(id){
+  const p=PRODUCTS.find(x=>x.id===id); if(!p)return;
+  const gal=[];
+  gal.push(`<img src="${p.info}" alt="${p.name} — инфографика" style="flex:0 0 260px;height:160px;object-fit:cover;border-radius:16px;border:1px solid var(--border)" onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,'+encodeURIComponent(fallbackSVG(${p.id}))">`);
+  p.images.forEach(src=>gal.push(`<img src="${src}" alt="${p.name}" style="flex:0 0 260px;height:160px;object-fit:cover;border-radius:16px;border:1px solid var(--border)" loading="lazy">`));
+  document.getElementById('productLanding').innerHTML=`<h1>${p.name}</h1><div class="gallery-thumbs">${gal.join('')}</div><p style="font-size:1.5rem;font-weight:800;color:var(--accent-dark)">${p.price} ₽ <span style="color:var(--muted);font-size:1rem;text-decoration:line-through">${p.old} ₽</span> · ★ ${p.rating}</p><div style="margin:1rem 0">${p.keys.map(k=>`<span class="tag">${k}</span>`).join('')}</div><div style="line-height:1.8;color:var(--muted)">${p.desc}</div><button class="btn" style="margin-top:1.2rem" onclick="openQtyModal(${p.id})">➕ В корзину</button>`;
+  showPage('product');
+}
+
+function init(){
+  renderCatalog(); renderFeatured(); renderReviews(); renderBlog(); renderNews(); renderFAQ();
+  renderCart(); updateUserUI(); initTimer();
+  const accountLink=document.getElementById('accountLink');
+  accountLink.addEventListener('click',e=>{e.preventDefault();if(user)showPage('account');else openAuth();});
+  const hash=location.hash.replace('#','')||'home';
+  if(document.getElementById('page-'+hash)) showPage(hash);
+  window.addEventListener('popstate',e=>{const p=(e.state&&e.state.page)||location.hash.replace('#','')||'home';if(document.getElementById('page-'+p))showPage(p);});
+}
+init();
+</script>
+</body>
+</html>
